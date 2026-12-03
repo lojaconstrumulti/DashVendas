@@ -1,1 +1,2670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão e Inteligência de Vendas | Dashboard Comercial</title>
 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) para exportação real de planilha Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbar discreta e elegante */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Estilos de impressão / exportação PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+      }
+      .border {
+        border-color: #e2e8f0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- TOP HEADER / BARRA DE NAVEGAÇÃO -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 py-3.5">
+        <!-- Marca & Título -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                Vendas &amp; Inteligência
+              </h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                Gestão Comercial
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">
+              Controle de faturamento bruto por modalidade, comparativos mensais e diários
+            </p>
+          </div>
+        </div>
+
+        <!-- Navegação Principal entre Abas -->
+        <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80" role="tablist">
+          <button
+            id="tab-dashboard"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            onclick="switchTab('dashboard')"
+            class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm"
+          >
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard</span>
+          </button>
+          <button
+            id="tab-lancamentos"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            onclick="switchTab('lancamentos')"
+            class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            <i data-lucide="table-properties" class="w-4 h-4"></i>
+            <span>Lançamentos &amp; Dados</span>
+          </button>
+        </nav>
+
+        <!-- Ações Rápidas à Direita -->
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="openEntryModal()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-sm transition cursor-pointer"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Lançar Dia</span>
+          </button>
+
+          <!-- Menu de Dados / Amostras / Exportação -->
+          <div class="relative" id="dataMenuWrapper">
+            <button
+              type="button"
+              onclick="toggleDataMenu()"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm transition cursor-pointer"
+              title="Dados, amostras e exportação"
+            >
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+              <span class="hidden md:inline">Dados &amp; Exportar</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+            </button>
+
+            <div
+              id="dataMenuDropdown"
+              class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-40 text-sm"
+            >
+              <div class="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Exportar Relatórios
+              </div>
+              <button
+                type="button"
+                onclick="exportToExcel(); closeDataMenu();"
+                class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                <div>
+                  <div class="font-medium">Exportar Excel (.xlsx)</div>
+                  <div class="text-xs text-slate-400">Lançamentos e resumo por período</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onclick="exportToCSV(); closeDataMenu();"
+                class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                <div>
+                  <div class="font-medium">Exportar CSV (.csv)</div>
+                  <div class="text-xs text-slate-400">Compatível com planilhas</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onclick="closeDataMenu(); window.print();"
+                class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <i data-lucide="printer" class="w-4 h-4 text-slate-600"></i>
+                <div>
+                  <div class="font-medium">Imprimir / Salvar PDF</div>
+                  <div class="text-xs text-slate-400">Visão limpa para relatório</div>
+                </div>
+              </button>
+
+              <div class="my-1.5 border-t border-slate-100"></div>
+              <div class="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Base de Dados &amp; Amostras
+              </div>
+              <button
+                type="button"
+                onclick="loadSampleData(true); closeDataMenu();"
+                class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+                <div>
+                  <div class="font-medium">Restaurar Dados de Exemplo</div>
+                  <div class="text-xs text-slate-400">Carrega histórico ilustrativo (90 dias)</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onclick="clearAllData(); closeDataMenu();"
+                class="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
+              >
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <div>
+                  <div class="font-medium">Limpar Todos os Lançamentos</div>
+                  <div class="text-xs text-rose-400">Iniciar base zerada</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- BANNER DISCRETO DE DADOS DE EXEMPLO -->
+    <div
+      id="sampleBanner"
+      class="hidden bg-indigo-50/90 border border-indigo-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print"
+    >
+      <div class="flex items-center gap-2.5 text-sm text-indigo-950">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">
+          i
+        </span>
+        <span>
+          Você está visualizando <strong>dados ilustrativos de exemplo</strong> para testar os comparativos e gráficos. Ao lançar seu primeiro dia ou limpar a base, você assume o controle total.
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          onclick="openEntryModal()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer"
+        >
+          Lançar Venda de Hoje
+        </button>
+        <button
+          type="button"
+          onclick="clearAllData()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100/60 transition cursor-pointer"
+        >
+          Zerar Base
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 1: DASHBOARD ANALÍTICO & COMPARATIVO                              -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- BARRA DE FILTROS E COMPARAÇÃO DE PERÍODO -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 flex-1">
+            <!-- Filtro de Período Principal -->
+            <div>
+              <label for="filterPeriod" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Período Analisado
+              </label>
+              <select
+                id="filterPeriod"
+                onchange="onPeriodFilterChange()"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+              >
+                <option value="current_month">Mês Atual</option>
+                <option value="previous_month">Mês Anterior</option>
+                <option value="specific_month">Escolher Mês / Ano...</option>
+                <option value="last_7_days">Últimos 7 Dias</option>
+                <option value="last_30_days">Últimos 30 Dias</option>
+                <option value="current_year">Ano Completo (Mensal)</option>
+                <option value="custom">Intervalo Personalizado</option>
+              </select>
+            </div>
+
+            <!-- Seletor Condicional: Mês Específico OU Datas Personalizadas -->
+            <div id="conditionalDateContainer" class="sm:col-span-1 lg:col-span-1">
+              <div id="specificMonthBox" class="hidden">
+                <label for="filterSpecificMonth" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Mês de Referência
+                </label>
+                <input
+                  type="month"
+                  id="filterSpecificMonth"
+                  onchange="renderAll()"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2 text-sm font-medium text-slate-800 outline-none transition"
+                />
+              </div>
+
+              <div id="customRangeBox" class="hidden grid grid-cols-2 gap-2">
+                <div>
+                  <label for="filterStartDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Início
+                  </label>
+                  <input
+                    type="date"
+                    id="filterStartDate"
+                    onchange="renderAll()"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label for="filterEndDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Fim
+                  </label>
+                  <input
+                    type="date"
+                    id="filterEndDate"
+                    onchange="renderAll()"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none transition"
+                  />
+                </div>
+              </div>
+
+              <div id="periodSummaryHint" class="h-full flex flex-col justify-end">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Janela Ativa
+                </span>
+                <div id="activeRangeBadge" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-medium text-slate-600 truncate">
+                  —
+                </div>
+              </div>
+            </div>
+
+            <!-- Modo de Comparação -->
+            <div>
+              <label for="filterCompareMode" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Comparar Com
+              </label>
+              <select
+                id="filterCompareMode"
+                onchange="renderAll()"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+              >
+                <option value="previous_period">Período Anterior Equivalente</option>
+                <option value="same_period_last_year">Mesmo Período do Ano Passado</option>
+                <option value="none">Sem Comparativo</option>
+              </select>
+            </div>
+
+            <!-- Filtro por Modalidade de Venda -->
+            <div>
+              <label for="filterPaymentMethod" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Modalidade de Pagamento
+              </label>
+              <select
+                id="filterPaymentMethod"
+                onchange="renderAll()"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+              >
+                <option value="all">Todas as Modalidades (Bruto)</option>
+                <option value="dinheiro">Dinheiro</option>
+                <option value="debito">Cartão Débito</option>
+                <option value="credito">Cartão Crédito (À Vista)</option>
+                <option value="parcelado">Cartão Parcelado</option>
+                <option value="pix">Pix</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Botão Resetar Filtros -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick="resetFilters()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 transition cursor-pointer"
+              title="Voltar filtros para o mês atual"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Mês Atual</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINHA DE KPIs PRINCIPAIS (5 CARDS EXECUTIVOS) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <!-- KPI 1: Faturamento Bruto Total -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Faturamento Bruto</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div id="kpiTotalRevenue" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+            R$ 0,00
+          </div>
+          <div id="kpiTotalSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            Período base: R$ 0,00
+          </div>
+        </div>
+
+        <!-- KPI 2: Variação Percentual vs Comparativo -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Variação Comparativa</span>
+            <span id="kpiDeltaIconWrap" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="kpiDeltaPercent" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+              0,0%
+            </span>
+            <span id="kpiDeltaBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+              —
+            </span>
+          </div>
+          <div id="kpiDeltaLabel" class="mt-1.5 text-xs text-slate-500">
+            vs. período anterior
+          </div>
+        </div>
+
+        <!-- KPI 3: Média Diária -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Média Diária</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="calendar-check" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div id="kpiDailyAvg" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+            R$ 0,00
+          </div>
+          <div id="kpiDailyAvgSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            0 dias com venda no período
+          </div>
+        </div>
+
+        <!-- KPI 4: Ticket / Média por Dia Ativo -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Melhor Dia da Semana</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="award" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div id="kpiBestWeekday" class="text-2xl font-bold text-slate-900 tracking-tight">
+            —
+          </div>
+          <div id="kpiBestWeekdaySub" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            Média: R$ 0,00 / dia
+          </div>
+        </div>
+
+        <!-- KPI 5: Modalidade Líder -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Modalidade Líder</span>
+            <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+              <i data-lucide="credit-card" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div id="kpiTopMethod" class="text-2xl font-bold text-slate-900 tracking-tight">
+            —
+          </div>
+          <div id="kpiTopMethodSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            0,0% do faturamento bruto
+          </div>
+        </div>
+      </div>
+
+      <!-- GRADE PRINCIPAL DE GRÁFICOS (2x2) -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        <!-- GRÁFICO 1: DESEMPENHO DIÁRIO DO MÊS (COMPARATIVO DIA 1..31) -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho Diário (Dia 1 ao 31)</h2>
+              <p id="dailyChartSubtitle" class="text-xs text-slate-500 mt-0.5">
+                Comparação dia a dia entre o período selecionado e a base comparativa
+              </p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button
+                id="btnDailyModeDay"
+                type="button"
+                onclick="setDailyChartMode('day')"
+                class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                Diário
+              </button>
+              <button
+                id="btnDailyModeAccum"
+                type="button"
+                onclick="setDailyChartMode('accum')"
+                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              >
+                Acumulado
+              </button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full flex-1">
+            <canvas id="chartDailyComparison"></canvas>
+          </div>
+        </div>
+
+        <!-- GRÁFICO 2: ANÁLISE MENSAL COMPARATIVA (12 MESES) -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho Mensal Comparativo</h2>
+              <p id="monthlyChartSubtitle" class="text-xs text-slate-500 mt-0.5">
+                Evolução mês a mês comparando o ano em foco com o ano anterior
+              </p>
+            </div>
+            <span id="monthlyHighlightBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 tabular-nums">
+              Melhor mês: —
+            </span>
+          </div>
+          <div class="relative h-72 w-full flex-1">
+            <canvas id="chartMonthlyComparison"></canvas>
+          </div>
+        </div>
+
+        <!-- GRÁFICO 3: PERFORMANCE POR DIA DA SEMANA -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Performance por Dia da Semana</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Identifique os dias mais fortes e fracos da semana no período
+              </p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button
+                id="btnWeekdayModeAvg"
+                type="button"
+                onclick="setWeekdayChartMode('avg')"
+                class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                Média / Dia
+              </button>
+              <button
+                id="btnWeekdayModeTotal"
+                type="button"
+                onclick="setWeekdayChartMode('total')"
+                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              >
+                Total Acumulado
+              </button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full flex-1">
+            <canvas id="chartWeekdayPerformance"></canvas>
+          </div>
+        </div>
+
+        <!-- GRÁFICO 4: DESEMPENHO POR MODALIDADE DE VENDA -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho por Modalidade de Venda</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Participação e comparativo entre Dinheiro, Débito, Crédito, Parcelado e Pix
+              </p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button
+                id="btnMethodModeCompare"
+                type="button"
+                onclick="setMethodChartMode('compare')"
+                class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                Comparativo
+              </button>
+              <button
+                id="btnMethodModeShare"
+                type="button"
+                onclick="setMethodChartMode('share')"
+                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              >
+                Participação (%)
+              </button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full flex-1">
+            <canvas id="chartPaymentMethods"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- RESUMO DETALHADO POR MODALIDADE DE VENDA (CARDS + TABELA COMPARATIVA) -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Detalhamento por Modalidade de Pagamento</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Valor bruto no período, participação percentual, média diária e variação contra o comparativo
+            </p>
+          </div>
+          <span id="methodsTotalBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full tabular-nums">
+            Total Bruto: R$ 0,00
+          </span>
+        </div>
+
+        <!-- 5 Mini Cards das Modalidades -->
+        <div id="methodMiniCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mb-5">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <!-- Tabela Comparativa de Modalidades -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Modalidade</th>
+                <th class="px-4 py-3 text-right">Período Atual</th>
+                <th class="px-4 py-3 text-right">Período Comparado</th>
+                <th class="px-4 py-3 text-right">Diferença (R$)</th>
+                <th class="px-4 py-3 text-right">Variação (%)</th>
+                <th class="px-4 py-3 text-right">% do Total</th>
+                <th class="px-4 py-3 text-right">Média / Dia Ativo</th>
+              </tr>
+            </thead>
+            <tbody id="methodsBreakdownTableBody" class="divide-y divide-slate-100 bg-white tabular-nums">
+              <!-- Renderizado via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TABELA COMPARATIVA MENSAL (MÊS A MÊS) -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (Mês a Mês)</h2>
+            <p id="monthlyTableSubtitle" class="text-xs text-slate-500 mt-0.5">
+              Visão consolidada por mês com variação contra o mês anterior e ano anterior
+            </p>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Mês</th>
+                <th class="px-4 py-3 text-right">Faturamento Bruto</th>
+                <th class="px-4 py-3 text-right">Dias c/ Venda</th>
+                <th class="px-4 py-3 text-right">Média Diária</th>
+                <th class="px-4 py-3 text-right">vs. Mês Anterior</th>
+                <th class="px-4 py-3 text-right">vs. Mesmo Mês (Ano Ant.)</th>
+                <th class="px-4 py-3 text-left">Principal Modalidade</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyComparisonTableBody" class="divide-y divide-slate-100 bg-white tabular-nums">
+              <!-- Renderizado via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: LANÇAMENTOS DIÁRIOS & GESTÃO DA BASE                           -->
+    <!-- ===================================================================== -->
+    <section id="view-lancamentos" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- FORMULÁRIO EMBUTIDO DE LANÇAMENTO DO DIA (ESQUERDA) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
+            <div>
+              <h2 id="inlineFormTitle" class="text-base font-bold text-slate-900">Lançamento Diário de Vendas</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Informe apenas os valores brutos do dia por modalidade</p>
+            </div>
+            <button
+              id="inlineCancelEditBtn"
+              type="button"
+              onclick="cancelInlineEdit()"
+              class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer"
+            >
+              Cancelar Edição
+            </button>
+          </div>
+
+          <form id="inlineSaleForm" onsubmit="handleFormSubmit(event, 'inline')" class="space-y-4">
+            <input type="hidden" id="inlineEditId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="inlineDate" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Data da Venda *
+                </label>
+                <input
+                  type="date"
+                  id="inlineDate"
+                  required
+                  onchange="checkExistingDate('inline')"
+                  class="w-full rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2 text-sm font-medium text-slate-900 outline-none"
+                />
+              </div>
+              <div>
+                <label for="inlineNotes" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Observação (Opcional)
+                </label>
+                <input
+                  type="text"
+                  id="inlineNotes"
+                  placeholder="Ex.: Feriado, promoção..."
+                  class="w-full rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2 text-sm text-slate-900 outline-none"
+                />
+              </div>
+            </div>
+
+            <div id="inlineExistingHint" class="hidden text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Já existe lançamento nesta data. Salvar irá atualizar o registro do dia.
+            </div>
+
+            <!-- Campos das 5 Modalidades (R$) -->
+            <div class="space-y-3 pt-1">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Valores Brutos por Modalidade (R$)
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="inlineDinheiro" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Dinheiro</span>
+                    <span class="text-[11px] font-normal text-slate-400">Espécie</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="inlineDinheiro"
+                      value="0.00"
+                      oninput="updateTotalPreview('inline')"
+                      onfocus="this.select()"
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="inlineDebito" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Cartão Débito</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="inlineDebito"
+                      value="0.00"
+                      oninput="updateTotalPreview('inline')"
+                      onfocus="this.select()"
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="inlineCredito" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Cartão Crédito</span>
+                    <span class="text-[11px] font-normal text-slate-400">À vista</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="inlineCredito"
+                      value="0.00"
+                      oninput="updateTotalPreview('inline')"
+                      onfocus="this.select()"
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="inlineParcelado" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Cartão Parcelado</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="inlineParcelado"
+                      value="0.00"
+                      oninput="updateTotalPreview('inline')"
+                      onfocus="this.select()"
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label for="inlinePix" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Pix</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      id="inlinePix"
+                      value="0.00"
+                      oninput="updateTotalPreview('inline')"
+                      onfocus="this.select()"
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Soma Automática do Dia -->
+            <div class="rounded-xl bg-slate-900 text-white p-4 flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-400 font-medium">Total Bruto Calculado do Dia</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Soma automática das 5 modalidades</div>
+              </div>
+              <div id="inlineTotalPreview" class="text-xl font-bold tabular-nums text-emerald-400">
+                R$ 0,00
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span id="inlineSubmitLabel">Salvar Venda do Dia</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- TABELA HISTÓRICA DE LANÇAMENTOS (DIREITA) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Histórico de Lançamentos Diários</h2>
+              <p id="ledgerCountLabel" class="text-xs text-slate-500 mt-0.5">0 registros encontrados</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input
+                  type="text"
+                  id="ledgerSearchInput"
+                  oninput="renderLedgerTable()"
+                  placeholder="Buscar data ou obs..."
+                  class="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:border-indigo-500 outline-none w-44 sm:w-52"
+                />
+              </div>
+              <input
+                type="month"
+                id="ledgerMonthFilter"
+                onchange="renderLedgerTable()"
+                class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:border-indigo-500 outline-none"
+              />
+              <button
+                type="button"
+                onclick="exportToExcel()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70 transition cursor-pointer"
+              >
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Excel</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-3.5 py-3 text-left">Data</th>
+                  <th class="px-3 py-3 text-right">Dinheiro</th>
+                  <th class="px-3 py-3 text-right">Débito</th>
+                  <th class="px-3 py-3 text-right">Crédito</th>
+                  <th class="px-3 py-3 text-right">Parcelado</th>
+                  <th class="px-3 py-3 text-right">Pix</th>
+                  <th class="px-3.5 py-3 text-right font-bold text-slate-700">Total Bruto</th>
+                  <th class="px-3 py-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody" class="divide-y divide-slate-100 bg-white tabular-nums">
+                <!-- Renderizado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-200/80 bg-white mt-10 no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>
+        Dashboard de Gestão e Inteligência de Vendas • Dados salvos localmente no navegador
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="exportToExcel()" class="hover:text-indigo-600 font-medium cursor-pointer">Exportar XLSX</button>
+        <button type="button" onclick="exportToCSV()" class="hover:text-indigo-600 font-medium cursor-pointer">Exportar CSV</button>
+        <button type="button" onclick="window.print()" class="hover:text-indigo-600 font-medium cursor-pointer">Imprimir / PDF</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE LANÇAMENTO RÁPIDO ("LANÇAR DIA")                             -->
+  <!-- ===================================================================== -->
+  <div
+    id="entryModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900">Lançar Venda do Dia</h3>
+          <p class="text-xs text-slate-500">Preencha apenas os valores brutos recebidos por modalidade</p>
+        </div>
+        <button
+          type="button"
+          onclick="closeEntryModal()"
+          class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition cursor-pointer"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="modalSaleForm" onsubmit="handleFormSubmit(event, 'modal')" class="p-6 space-y-4">
+        <input type="hidden" id="modalEditId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="modalDate" class="block text-xs font-semibold text-slate-700 mb-1">
+              Data *
+            </label>
+            <input
+              type="date"
+              id="modalDate"
+              required
+              onchange="checkExistingDate('modal')"
+              class="w-full rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2 text-sm font-medium text-slate-900 outline-none"
+            />
+          </div>
+          <div>
+            <label for="modalNotes" class="block text-xs font-semibold text-slate-700 mb-1">
+              Observação (Opcional)
+            </label>
+            <input
+              type="text"
+              id="modalNotes"
+              placeholder="Ex.: Movimento sábado"
+              class="w-full rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2 text-sm text-slate-900 outline-none"
+            />
+          </div>
+        </div>
+
+        <div id="modalExistingHint" class="hidden text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          Já existe lançamento para esta data. Ao salvar, o registro será atualizado.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="modalDinheiro" class="block text-xs font-semibold text-slate-700 mb-1">Dinheiro (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                id="modalDinheiro"
+                value="0.00"
+                oninput="updateTotalPreview('modal')"
+                onfocus="this.select()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="modalDebito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Débito (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                id="modalDebito"
+                value="0.00"
+                oninput="updateTotalPreview('modal')"
+                onfocus="this.select()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="modalCredito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Crédito (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                id="modalCredito"
+                value="0.00"
+                oninput="updateTotalPreview('modal')"
+                onfocus="this.select()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="modalParcelado" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Parcelado (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                id="modalParcelado"
+                value="0.00"
+                oninput="updateTotalPreview('modal')"
+                onfocus="this.select()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="modalPix" class="block text-xs font-semibold text-slate-700 mb-1">Pix (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                id="modalPix"
+                value="0.00"
+                oninput="updateTotalPreview('modal')"
+                onfocus="this.select()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-semibold text-slate-900 tabular-nums outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Total Bruto do Dia</span>
+          <span id="modalTotalPreview" class="text-lg font-bold tabular-nums text-emerald-400">R$ 0,00</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeEntryModal()"
+            class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer"
+          >
+            Salvar Lançamento
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST DE FEEDBACK -->
+  <div
+    id="toastContainer"
+    class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"
+  ></div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DA APLICAÇÃO (ESTADO, CÁLCULOS, GRÁFICOS, EXPORTAÇÃO)          -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'store_sales_dashboard_v1';
+    const SAMPLE_FLAG_KEY = 'store_sales_dashboard_is_sample_v1';
+
+    const PAYMENT_METHODS = [
+      { key: 'dinheiro', label: 'Dinheiro', color: '#10b981', bgBadge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      { key: 'debito', label: 'Cartão Débito', color: '#3b82f6', bgBadge: 'bg-blue-50 text-blue-700 border-blue-200' },
+      { key: 'credito', label: 'Cartão Crédito', color: '#6366f1', bgBadge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      { key: 'parcelado', label: 'Cartão Parcelado', color: '#f59e0b', bgBadge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      { key: 'pix', label: 'Pix', color: '#8b5cf6', bgBadge: 'bg-violet-50 text-violet-700 border-violet-200' }
+    ];
+
+    const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const MONTH_NAMES_FULL = [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+    ];
+    const WEEKDAY_NAMES_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+    let salesData = [];
+    let isSampleData = false;
+
+    // Modos interativos dos gráficos
+    let dailyChartMode = 'day';       // 'day' | 'accum'
+    let weekdayChartMode = 'avg';     // 'avg' | 'total'
+    let methodChartMode = 'compare';  // 'compare' | 'share'
+
+    // Instâncias Chart.js
+    const charts = {
+      daily: null,
+      monthly: null,
+      weekday: null,
+      methods: null
+    };
+
+    // Helpers de Data
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateISO(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateBR(isoStr) {
+      const d = parseDateISO(isoStr);
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function formatMonthYearBR(year, monthIndex) {
+      return `${MONTH_NAMES_FULL[monthIndex]} / ${year}`;
+    }
+
+    function formatCurrency(val) {
+      return (Number(val) || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+    }
+
+    function formatCompactBRL(val) {
+      const num = Number(val) || 0;
+      if (Math.abs(num) >= 1000000) {
+        return 'R$ ' + (num / 1000000).toFixed(1).replace('.', ',') + 'M';
+      }
+      if (Math.abs(num) >= 1000) {
+        return 'R$ ' + (num / 1000).toFixed(1).replace('.', ',') + 'k';
+      }
+      return formatCurrency(num);
+    }
+
+    function formatPercent(val, showSign = false) {
+      if (val === null || val === undefined || !isFinite(val)) return '—';
+      const formatted = Math.abs(val).toFixed(1).replace('.', ',') + '%';
+      if (!showSign) return formatted;
+      if (val > 0.05) return '+' + formatted;
+      if (val < -0.05) return '-' + formatted;
+      return '0,0%';
+    }
+
+    function getRecordTotal(rec) {
+      return (
+        (Number(rec.dinheiro) || 0) +
+        (Number(rec.debito) || 0) +
+        (Number(rec.credito) || 0) +
+        (Number(rec.parcelado) || 0) +
+        (Number(rec.pix) || 0)
+      );
+    }
+
+    function getRecordMethodValue(rec, methodKey) {
+      if (!methodKey || methodKey === 'all') return getRecordTotal(rec);
+      return Number(rec[methodKey]) || 0;
+    }
+
+    // Geração de dados ilustrativos realistas cobrindo meses anteriores, atual e ano passado
+    function generateSampleSales() {
+      const now = new Date();
+      const baseYear = now.getFullYear();
+      const baseMonth = now.getMonth(); // 0..11
+      const records = [];
+
+      // Gera dados para os últimos 14 meses (inclui mesmo período do ano passado, mês anterior e mês atual)
+      for (let offset = -13; offset <= 0; offset++) {
+        const refDate = new Date(baseYear, baseMonth + offset, 1);
+        const y = refDate.getFullYear();
+        const m = refDate.getMonth();
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        const maxDay = (y === baseYear && m === baseMonth) ? now.getDate() : daysInMonth;
+
+        // Sazonalidade mensal suave
+        const seasonality = 1 + 0.14 * Math.sin(((m - 2) / 12) * Math.PI * 2);
+
+        for (let day = 1; day <= maxDay; day++) {
+          const dt = new Date(y, m, day);
+          const weekday = dt.getDay(); // 0=Dom, 6=Sab
+
+          // Determinístico leve baseado na data para parecer natural e consistente
+          const seed = Math.sin(y * 37 + (m + 1) * 19 + day * 11) * 10000;
+          const rand = seed - Math.floor(seed);
+
+          // Domingo tem movimento menor; Sexta/Sábado têm pico
+          let weekdayFactor = 1.0;
+          if (weekday === 0) weekdayFactor = 0.42;
+          else if (weekday === 1) weekdayFactor = 0.85;
+          else if (weekday === 5) weekdayFactor = 1.28;
+          else if (weekday === 6) weekdayFactor = 1.36;
+
+          const baseDaily = 3200 * seasonality * weekdayFactor * (0.82 + rand * 0.36);
+
+          // Distribuição por modalidade
+          const pixShare = 0.28 + (rand - 0.5) * 0.06;
+          const debitoShare = 0.24 + ((rand * 7) % 1 - 0.5) * 0.05;
+          const creditoShare = 0.18 + ((rand * 13) % 1 - 0.5) * 0.05;
+          const parceladoShare = 0.16 + ((rand * 17) % 1 - 0.5) * 0.05;
+          const dinheiroShare = Math.max(0.06, 1 - (pixShare + debitoShare + creditoShare + parceladoShare));
+
+          const dinheiro = Math.round(baseDaily * dinheiroShare * 100) / 100;
+          const debito = Math.round(baseDaily * debitoShare * 100) / 100;
+          const credito = Math.round(baseDaily * creditoShare * 100) / 100;
+          const parcelado = Math.round(baseDaily * parceladoShare * 100) / 100;
+          const pix = Math.round(baseDaily * pixShare * 100) / 100;
+
+          records.push({
+            id: `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+            date: formatDateISO(dt),
+            dinheiro,
+            debito,
+            credito,
+            parcelado,
+            pix,
+            notes: weekday === 6 ? 'Movimento de sábado' : ''
+          });
+        }
+      }
+
+      return records.sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function loadInitialData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const sampleFlag = localStorage.getItem(SAMPLE_FLAG_KEY);
+
+      if (raw !== null) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            salesData = parsed.sort((a, b) => b.date.localeCompare(a.date));
+            isSampleData = sampleFlag === 'true' && salesData.length > 0;
+            return;
+          }
+        } catch (e) {
+          console.error('Erro ao ler localStorage:', e);
+        }
+      }
+
+      // Primeira visita: carrega dados de exemplo para demonstração imediata
+      salesData = generateSampleSales();
+      isSampleData = true;
+      saveData(true);
+    }
+
+    function saveData(markAsSample = false) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(salesData));
+      localStorage.setItem(SAMPLE_FLAG_KEY, markAsSample ? 'true' : 'false');
+      updateSampleBanner();
+    }
+
+    function updateSampleBanner() {
+      const banner = document.getElementById('sampleBanner');
+      if (isSampleData && salesData.length > 0) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function loadSampleData(showMsg = true) {
+      salesData = generateSampleSales();
+      isSampleData = true;
+      saveData(true);
+      renderAll();
+      if (showMsg) showToast('Dados ilustrativos carregados com sucesso.', 'info');
+    }
+
+    function clearAllData() {
+      if (salesData.length > 0 && !confirm('Deseja realmente apagar todos os lançamentos salvos neste navegador?')) {
+        return;
+      }
+      salesData = [];
+      isSampleData = false;
+      saveData(false);
+      renderAll();
+      showToast('Base de lançamentos limpa. Pronto para seus lançamentos reais!', 'success');
+    }
+
+    // Navegação de Abas
+    function switchTab(tabName) {
+      const isDash = tabName === 'dashboard';
+      document.getElementById('view-dashboard').classList.toggle('hidden', !isDash);
+      document.getElementById('view-lancamentos').classList.toggle('hidden', isDash);
+
+      const btnDash = document.getElementById('tab-dashboard');
+      const btnLanc = document.getElementById('tab-lancamentos');
+
+      if (isDash) {
+        btnDash.className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btnLanc.className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+        renderAll();
+      } else {
+        btnLanc.className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btnDash.className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+        initInlineFormDefaults();
+        renderLedgerTable();
+      }
+      lucide.createIcons();
+    }
+
+    // Menu Dropdown de Dados
+    function toggleDataMenu() {
+      const dd = document.getElementById('dataMenuDropdown');
+      dd.classList.toggle('hidden');
+    }
+
+    function closeDataMenu() {
+      document.getElementById('dataMenuDropdown').classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('dataMenuWrapper');
+      if (wrapper && !wrapper.contains(e.target)) {
+        closeDataMenu();
+      }
+    });
+
+    // Filtros e Janelas de Tempo
+    function initFilterDefaults() {
+      const now = new Date();
+      const currentMonthVal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      document.getElementById('filterSpecificMonth').value = currentMonthVal;
+      document.getElementById('ledgerMonthFilter').value = '';
+
+      const firstOfMonth = formatDateISO(new Date(now.getFullYear(), now.getMonth(), 1));
+      const todayISO = formatDateISO(now);
+      document.getElementById('filterStartDate').value = firstOfMonth;
+      document.getElementById('filterEndDate').value = todayISO;
+    }
+
+    function onPeriodFilterChange() {
+      const mode = document.getElementById('filterPeriod').value;
+      const specBox = document.getElementById('specificMonthBox');
+      const customBox = document.getElementById('customRangeBox');
+      const hintBox = document.getElementById('periodSummaryHint');
+
+      specBox.classList.toggle('hidden', mode !== 'specific_month');
+      customBox.classList.toggle('hidden', mode !== 'custom');
+      hintBox.classList.toggle('hidden', mode === 'specific_month' || mode === 'custom');
+
+      renderAll();
+    }
+
+    function resetFilters() {
+      document.getElementById('filterPeriod').value = 'current_month';
+      document.getElementById('filterCompareMode').value = 'previous_period';
+      document.getElementById('filterPaymentMethod').value = 'all';
+      onPeriodFilterChange();
+    }
+
+    // Calcula início/fim do período atual e do período comparativo
+    function getPeriodWindows() {
+      const periodType = document.getElementById('filterPeriod').value;
+      const compareMode = document.getElementById('filterCompareMode').value;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      let start, end;
+      let label = '';
+      let compareLabel = '';
+
+      if (periodType === 'current_month') {
+        start = new Date(today.getFullYear(), today.getMonth(), 1);
+        end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        label = formatMonthYearBR(today.getFullYear(), today.getMonth());
+      } else if (periodType === 'previous_month') {
+        const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        start = new Date(prev.getFullYear(), prev.getMonth(), 1);
+        end = new Date(prev.getFullYear(), prev.getMonth() + 1, 0);
+        label = formatMonthYearBR(prev.getFullYear(), prev.getMonth());
+      } else if (periodType === 'specific_month') {
+        const val = document.getElementById('filterSpecificMonth').value;
+        const [y, m] = val ? val.split('-').map(Number) : [today.getFullYear(), today.getMonth() + 1];
+        start = new Date(y, m - 1, 1);
+        end = new Date(y, m, 0);
+        label = formatMonthYearBR(y, m - 1);
+      } else if (periodType === 'last_7_days') {
+        end = new Date(today);
+        start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+        label = 'Últimos 7 dias';
+      } else if (periodType === 'last_30_days') {
+        end = new Date(today);
+        start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+        label = 'Últimos 30 dias';
+      } else if (periodType === 'current_year') {
+        start = new Date(today.getFullYear(), 0, 1);
+        end = new Date(today.getFullYear(), 11, 31);
+        label = `Ano ${today.getFullYear()}`;
+      } else if (periodType === 'custom') {
+        const sVal = document.getElementById('filterStartDate').value;
+        const eVal = document.getElementById('filterEndDate').value;
+        start = sVal ? parseDateISO(sVal) : new Date(today.getFullYear(), today.getMonth(), 1);
+        end = eVal ? parseDateISO(eVal) : today;
+        if (start > end) {
+          const tmp = start;
+          start = end;
+          end = tmp;
+        }
+        label = `${formatDateBR(formatDateISO(start))} a ${formatDateBR(formatDateISO(end))}`;
+      }
+
+      // Calcula janela comparativa
+      let compStart = null;
+      let compEnd = null;
+
+      if (compareMode === 'previous_period') {
+        if (periodType === 'current_month' || periodType === 'previous_month' || periodType === 'specific_month') {
+          compStart = new Date(start.getFullYear(), start.getMonth() - 1, 1);
+          compEnd = new Date(start.getFullYear(), start.getMonth(), 0);
+          compareLabel = formatMonthYearBR(compStart.getFullYear(), compStart.getMonth());
+        } else if (periodType === 'current_year') {
+          compStart = new Date(start.getFullYear() - 1, 0, 1);
+          compEnd = new Date(start.getFullYear() - 1, 11, 31);
+          compareLabel = `Ano ${compStart.getFullYear()}`;
+        } else {
+          const dayDiff = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+          compEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1);
+          compStart = new Date(compEnd.getFullYear(), compEnd.getMonth(), compEnd.getDate() - (dayDiff - 1));
+          compareLabel = `${dayDiff} dias anteriores`;
+        }
+      } else if (compareMode === 'same_period_last_year') {
+        compStart = new Date(start.getFullYear() - 1, start.getMonth(), start.getDate());
+        compEnd = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+        if (periodType === 'current_month' || periodType === 'previous_month' || periodType === 'specific_month') {
+          compareLabel = formatMonthYearBR(compStart.getFullYear(), compStart.getMonth());
+        } else if (periodType === 'current_year') {
+          compareLabel = `Ano ${compStart.getFullYear()}`;
+        } else {
+          compareLabel = 'Mesmo período ano ant.';
+        }
+      }
+
+      const totalCalendarDays = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+
+      return {
+        periodType,
+        compareMode,
+        start,
+        end,
+        startISO: formatDateISO(start),
+        endISO: formatDateISO(end),
+        compStart,
+        compEnd,
+        compStartISO: compStart ? formatDateISO(compStart) : null,
+        compEndISO: compEnd ? formatDateISO(compEnd) : null,
+        label,
+        compareLabel,
+        totalCalendarDays
+      };
+    }
+
+    function filterRecordsByRange(startISO, endISO) {
+      if (!startISO || !endISO) return [];
+      return salesData.filter(r => r.date >= startISO && r.date <= endISO);
+    }
+
+    // Renderização Geral do Dashboard
+    function renderAll() {
+      updateSampleBanner();
+
+      const win = getPeriodWindows();
+      const methodKey = document.getElementById('filterPaymentMethod').value;
+
+      // Atualiza badge de janela ativa
+      const rangeBadge = document.getElementById('activeRangeBadge');
+      if (win.periodType === 'current_month' || win.periodType === 'previous_month' || win.periodType === 'current_year') {
+        rangeBadge.textContent = `${formatDateBR(win.startISO)} — ${formatDateBR(win.endISO)}`;
+      } else {
+        rangeBadge.textContent = win.label;
+      }
+
+      const currentRecords = filterRecordsByRange(win.startISO, win.endISO);
+      const compareRecords = win.compareMode !== 'none'
+        ? filterRecordsByRange(win.compStartISO, win.compEndISO)
+        : [];
+
+      renderKPIs(win, currentRecords, compareRecords, methodKey);
+      renderDailyChart(win, currentRecords, compareRecords, methodKey);
+      renderMonthlyChart(win, methodKey);
+      renderWeekdayChart(currentRecords, methodKey);
+      renderPaymentMethodsChart(win, currentRecords, compareRecords);
+      renderMethodsBreakdown(currentRecords, compareRecords, methodKey);
+      renderMonthlyComparisonTable(win, methodKey);
+      renderLedgerTable();
+
+      lucide.createIcons();
+    }
+
+    function renderKPIs(win, currentRecords, compareRecords, methodKey) {
+      const currentTotal = currentRecords.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+      const compareTotal = compareRecords.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+
+      // Dias com venda (faturamento > 0 na modalidade filtrada)
+      const activeDays = currentRecords.filter(r => getRecordMethodValue(r, methodKey) > 0).length;
+      const dailyAvg = currentTotal / win.totalCalendarDays;
+      const activeAvg = activeDays > 0 ? currentTotal / activeDays : 0;
+
+      // KPI 1: Faturamento Bruto
+      document.getElementById('kpiTotalRevenue').textContent = formatCurrency(currentTotal);
+      if (win.compareMode === 'none') {
+        document.getElementById('kpiTotalSub').textContent = `Período: ${win.label}`;
+      } else {
+        document.getElementById('kpiTotalSub').textContent = `Comparado (${win.compareLabel}): ${formatCurrency(compareTotal)}`;
+      }
+
+      // KPI 2: Variação Comparativa
+      const deltaEl = document.getElementById('kpiDeltaPercent');
+      const badgeEl = document.getElementById('kpiDeltaBadge');
+      const labelEl = document.getElementById('kpiDeltaLabel');
+      const iconWrap = document.getElementById('kpiDeltaIconWrap');
+
+      if (win.compareMode === 'none') {
+        deltaEl.textContent = '—';
+        badgeEl.textContent = 'Sem base';
+        badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500';
+        labelEl.textContent = 'Comparativo desativado';
+        iconWrap.className = 'w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center';
+      } else {
+        const diffVal = currentTotal - compareTotal;
+        const pct = compareTotal > 0 ? ((currentTotal - compareTotal) / compareTotal) * 100 : (currentTotal > 0 ? 100 : 0);
+
+        deltaEl.textContent = formatPercent(pct, true);
+        labelEl.textContent = `vs. ${win.compareLabel} (${diffVal >= 0 ? '+' : ''}${formatCompactBRL(diffVal)})`;
+
+        if (pct > 0.05) {
+          deltaEl.className = 'text-2xl font-bold text-emerald-600 tabular-nums tracking-tight';
+          badgeEl.textContent = 'Alta';
+          badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+          iconWrap.className = 'w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center';
+        } else if (pct < -0.05) {
+          deltaEl.className = 'text-2xl font-bold text-rose-600 tabular-nums tracking-tight';
+          badgeEl.textContent = 'Queda';
+          badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/70';
+          iconWrap.className = 'w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center';
+        } else {
+          deltaEl.className = 'text-2xl font-bold text-slate-700 tabular-nums tracking-tight';
+          badgeEl.textContent = 'Estável';
+          badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+          iconWrap.className = 'w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center';
+        }
+      }
+
+      // KPI 3: Média Diária
+      document.getElementById('kpiDailyAvg').textContent = formatCurrency(dailyAvg);
+      document.getElementById('kpiDailyAvgSub').textContent =
+        `${activeDays} ${activeDays === 1 ? 'dia com venda' : 'dias com venda'} • Média dia ativo: ${formatCompactBRL(activeAvg)}`;
+
+      // KPI 4: Melhor Dia da Semana (por média no período)
+      const wdTotals = [0, 0, 0, 0, 0, 0, 0];
+      const wdCounts = [0, 0, 0, 0, 0, 0, 0];
+      currentRecords.forEach(r => {
+        const dow = parseDateISO(r.date).getDay();
+        const val = getRecordMethodValue(r, methodKey);
+        wdTotals[dow] += val;
+        wdCounts[dow] += 1;
+      });
+
+      let bestDow = -1;
+      let bestAvg = -1;
+      for (let d = 0; d < 7; d++) {
+        if (wdCounts[d] > 0) {
+          const avg = wdTotals[d] / wdCounts[d];
+          if (avg > bestAvg) {
+            bestAvg = avg;
+            bestDow = d;
+          }
+        }
+      }
+
+      if (bestDow >= 0 && bestAvg > 0) {
+        document.getElementById('kpiBestWeekday').textContent = WEEKDAY_NAMES_SHORT[bestDow] + '-feira'.replace('Dom-feira', 'Domingo').replace('Sáb-feira', 'Sábado');
+        const labelMap = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+        document.getElementById('kpiBestWeekday').textContent = labelMap[bestDow];
+        document.getElementById('kpiBestWeekdaySub').textContent = `Média: ${formatCurrency(bestAvg)} / dia`;
+      } else {
+        document.getElementById('kpiBestWeekday').textContent = '—';
+        document.getElementById('kpiBestWeekdaySub').textContent = 'Sem vendas no período';
+      }
+
+      // KPI 5: Modalidade Líder (sempre calcula o peso entre as 5 modalidades no período)
+      const methodSums = PAYMENT_METHODS.map(pm => ({
+        ...pm,
+        sum: currentRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0)
+      }));
+      const grossAllMethods = methodSums.reduce((acc, m) => acc + m.sum, 0);
+      methodSums.sort((a, b) => b.sum - a.sum);
+
+      if (grossAllMethods > 0 && methodSums[0].sum > 0) {
+        const share = (methodSums[0].sum / grossAllMethods) * 100;
+        document.getElementById('kpiTopMethod').textContent = methodSums[0].label.replace('Cartão ', '');
+        document.getElementById('kpiTopMethodSub').textContent =
+          `${share.toFixed(1).replace('.', ',')}% (${formatCompactBRL(methodSums[0].sum)})`;
+      } else {
+        document.getElementById('kpiTopMethod').textContent = '—';
+        document.getElementById('kpiTopMethodSub').textContent = '0,0% do faturamento bruto';
+      }
+    }
+
+    // Modos de visualização dos gráficos
+    function setDailyChartMode(mode) {
+      dailyChartMode = mode;
+      document.getElementById('btnDailyModeDay').className = mode === 'day'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      document.getElementById('btnDailyModeAccum').className = mode === 'accum'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      renderAll();
+    }
+
+    function setWeekdayChartMode(mode) {
+      weekdayChartMode = mode;
+      document.getElementById('btnWeekdayModeAvg').className = mode === 'avg'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      document.getElementById('btnWeekdayModeTotal').className = mode === 'total'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      renderAll();
+    }
+
+    function setMethodChartMode(mode) {
+      methodChartMode = mode;
+      document.getElementById('btnMethodModeCompare').className = mode === 'compare'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      document.getElementById('btnMethodModeShare').className = mode === 'share'
+        ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      renderAll();
+    }
+
+    // GRÁFICO 1: Desempenho Diário (Dia 1 ao 31 ou sequência do período)
+    function renderDailyChart(win, currentRecords, compareRecords, methodKey) {
+      const ctx = document.getElementById('chartDailyComparison').getContext('2d');
+      const isMonthlyLike = ['current_month', 'previous_month', 'specific_month'].includes(win.periodType);
+
+      let labels = [];
+      let currSeries = [];
+      let compSeries = [];
+
+      if (isMonthlyLike) {
+        const daysInMonth = new Date(win.start.getFullYear(), win.start.getMonth() + 1, 0).getDate();
+        const compDaysInMonth = win.compStart
+          ? new Date(win.compStart.getFullYear(), win.compStart.getMonth() + 1, 0).getDate()
+          : 31;
+        const maxDays = Math.max(daysInMonth, compDaysInMonth);
+
+        const currMap = {};
+        currentRecords.forEach(r => {
+          const d = parseDateISO(r.date).getDate();
+          currMap[d] = (currMap[d] || 0) + getRecordMethodValue(r, methodKey);
+        });
+
+        const compMap = {};
+        compareRecords.forEach(r => {
+          const d = parseDateISO(r.date).getDate();
+          compMap[d] = (compMap[d] || 0) + getRecordMethodValue(r, methodKey);
+        });
+
+        for (let d = 1; d <= maxDays; d++) {
+          labels.push(`Dia ${d}`);
+          currSeries.push(d <= daysInMonth ? (currMap[d] || 0) : null);
+          compSeries.push(win.compareMode !== 'none' && d <= compDaysInMonth ? (compMap[d] || 0) : null);
+        }
+
+        document.getElementById('dailyChartSubtitle').textContent = dailyChartMode === 'accum'
+          ? `Curva acumulada dia a dia (${win.label}${win.compareMode !== 'none' ? ' vs. ' + win.compareLabel : ''})`
+          : `Faturamento diário dia 1 ao ${maxDays} (${win.label}${win.compareMode !== 'none' ? ' vs. ' + win.compareLabel : ''})`;
+      } else {
+        // Para intervalos de dias ou ano: agrupa por dia sequencial dentro do período
+        const totalDays = Math.min(366, win.totalCalendarDays);
+        const currMap = {};
+        currentRecords.forEach(r => {
+          const idx = Math.round((parseDateISO(r.date) - win.start) / (1000 * 60 * 60 * 24));
+          currMap[idx] = (currMap[idx] || 0) + getRecordMethodValue(r, methodKey);
+        });
+
+        const compMap = {};
+        if (win.compStart) {
+          compareRecords.forEach(r => {
+            const idx = Math.round((parseDateISO(r.date) - win.compStart) / (1000 * 60 * 60 * 24));
+            compMap[idx] = (compMap[idx] || 0) + getRecordMethodValue(r, methodKey);
+          });
+        }
+
+        for (let i = 0; i < totalDays; i++) {
+          const dt = new Date(win.start.getFullYear(), win.start.getMonth(), win.start.getDate() + i);
+          labels.push(dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+          currSeries.push(currMap[i] || 0);
+          if (win.compareMode !== 'none') {
+            compSeries.push(compMap[i] || 0);
+          }
+        }
+
+        document.getElementById('dailyChartSubtitle').textContent = dailyChartMode === 'accum'
+          ? `Acumulado no período: ${win.label}`
+          : `Movimentação diária no período: ${win.label}`;
+      }
+
+      if (dailyChartMode === 'accum') {
+        let runCurr = 0;
+        currSeries = currSeries.map(v => {
+          if (v === null) return null;
+          runCurr += v;
+          return Math.round(runCurr * 100) / 100;
+        });
+
+        if (win.compareMode !== 'none') {
+          let runComp = 0;
+          compSeries = compSeries.map(v => {
+            if (v === null) return null;
+            runComp += v;
+            return Math.round(runComp * 100) / 100;
+          });
+        }
+      }
+
+      const datasets = [
+        {
+          label: win.label,
+          data: currSeries,
+          borderColor: '#4f46e5',
+          backgroundColor: 'rgba(79, 70, 229, 0.10)',
+          borderWidth: 2.5,
+          pointRadius: labels.length > 45 ? 0 : 2.5,
+          pointHoverRadius: 5,
+          fill: true,
+          tension: 0.25,
+          spanGaps: false
+        }
+      ];
+
+      if (win.compareMode !== 'none') {
+        datasets.push({
+          label: win.compareLabel || 'Comparativo',
+          data: compSeries,
+          borderColor: '#94a3b8',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: false,
+          tension: 0.25,
+          spanGaps: false
+        });
+      }
+
+      if (charts.daily) charts.daily.destroy();
+      charts.daily = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (c) => `${c.dataset.label}: ${c.parsed.y !== null ? formatCurrency(c.parsed.y) : '—'}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 16, font: { size: 11 } } },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 11 }, callback: (v) => formatCompactBRL(v) }
+            }
+          }
+        }
+      });
+    }
+
+    // GRÁFICO 2: Desempenho Mensal Comparativo (Ano em foco vs Ano Anterior)
+    function renderMonthlyChart(win, methodKey) {
+      const ctx = document.getElementById('chartMonthlyComparison').getContext('2d');
+      const focusYear = win.start.getFullYear();
+      const prevYear = focusYear - 1;
+
+      const currYearTotals = Array(12).fill(0);
+      const prevYearTotals = Array(12).fill(0);
+
+      salesData.forEach(r => {
+        const dt = parseDateISO(r.date);
+        const y = dt.getFullYear();
+        const m = dt.getMonth();
+        const val = getRecordMethodValue(r, methodKey);
+        if (y === focusYear) currYearTotals[m] += val;
+        if (y === prevYear) prevYearTotals[m] += val;
+      });
+
+      // Destaque do melhor mês do ano em foco
+      let bestMonthIdx = -1;
+      let bestMonthVal = 0;
+      currYearTotals.forEach((v, idx) => {
+        if (v > bestMonthVal) {
+          bestMonthVal = v;
+          bestMonthIdx = idx;
+        }
+      });
+
+      const badge = document.getElementById('monthlyHighlightBadge');
+      if (bestMonthIdx >= 0 && bestMonthVal > 0) {
+        badge.textContent = `Melhor mês (${focusYear}): ${MONTH_NAMES_SHORT[bestMonthIdx]} (${formatCompactBRL(bestMonthVal)})`;
+      } else {
+        badge.textContent = `Sem vendas em ${focusYear}`;
+      }
+
+      document.getElementById('monthlyChartSubtitle').textContent =
+        `Comparação mensal: ${focusYear} vs. ${prevYear}`;
+
+      const datasets = [
+        {
+          label: `${focusYear}`,
+          data: currYearTotals,
+          backgroundColor: '#4f46e5',
+          borderRadius: 6,
+          maxBarThickness: 28
+        }
+      ];
+
+      if (win.compareMode !== 'none') {
+        datasets.push({
+          label: `${prevYear}`,
+          data: prevYearTotals,
+          backgroundColor: '#cbd5e1',
+          borderRadius: 6,
+          maxBarThickness: 28
+        });
+      }
+
+      if (charts.monthly) charts.monthly.destroy();
+      charts.monthly = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: MONTH_NAMES_SHORT, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (c) => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 11 }, callback: (v) => formatCompactBRL(v) }
+            }
+          }
+        }
+      });
+    }
+
+    // GRÁFICO 3: Performance por Dia da Semana
+    function renderWeekdayChart(currentRecords, methodKey) {
+      const ctx = document.getElementById('chartWeekdayPerformance').getContext('2d');
+      const sums = [0, 0, 0, 0, 0, 0, 0];
+      const counts = [0, 0, 0, 0, 0, 0, 0];
+
+      currentRecords.forEach(r => {
+        const dow = parseDateISO(r.date).getDay();
+        sums[dow] += getRecordMethodValue(r, methodKey);
+        counts[dow] += 1;
+      });
+
+      const values = WEEKDAY_NAMES_SHORT.map((_, idx) => {
+        if (weekdayChartMode === 'total') return Math.round(sums[idx] * 100) / 100;
+        return counts[idx] > 0 ? Math.round((sums[idx] / counts[idx]) * 100) / 100 : 0;
+      });
+
+      const maxVal = Math.max(...values);
+      const colors = values.map(v => (v > 0 && v === maxVal ? '#10b981' : '#6366f1'));
+
+      if (charts.weekday) charts.weekday.destroy();
+      charts.weekday = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: WEEKDAY_NAMES_SHORT,
+          datasets: [{
+            label: weekdayChartMode === 'avg' ? 'Média por Dia da Semana' : 'Total Acumulado no Período',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 8,
+            maxBarThickness: 44
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (c) => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 12, weight: 500 } } },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 11 }, callback: (v) => formatCompactBRL(v) }
+            }
+          }
+        }
+      });
+    }
+
+    // GRÁFICO 4: Desempenho por Modalidade de Venda
+    function renderPaymentMethodsChart(win, currentRecords, compareRecords) {
+      const ctx = document.getElementById('chartPaymentMethods').getContext('2d');
+      const labels = PAYMENT_METHODS.map(m => m.label);
+
+      const currVals = PAYMENT_METHODS.map(m =>
+        currentRecords.reduce((acc, r) => acc + (Number(r[m.key]) || 0), 0)
+      );
+
+      if (charts.methods) charts.methods.destroy();
+
+      if (methodChartMode === 'share') {
+        const total = currVals.reduce((a, b) => a + b, 0);
+        charts.methods = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data: currVals,
+              backgroundColor: PAYMENT_METHODS.map(m => m.color),
+              borderColor: '#ffffff',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: {
+              legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 10, font: { size: 12 } } },
+              tooltip: {
+                callbacks: {
+                  label: (c) => {
+                    const val = c.parsed || 0;
+                    const pct = total > 0 ? ((val / total) * 100).toFixed(1).replace('.', ',') : '0,0';
+                    return `${c.label}: ${formatCurrency(val)} (${pct}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      } else {
+        const compVals = PAYMENT_METHODS.map(m =>
+          compareRecords.reduce((acc, r) => acc + (Number(r[m.key]) || 0), 0)
+        );
+
+        const datasets = [
+          {
+            label: win.label,
+            data: currVals,
+            backgroundColor: '#4f46e5',
+            borderRadius: 6,
+            maxBarThickness: 32
+          }
+        ];
+
+        if (win.compareMode !== 'none') {
+          datasets.push({
+            label: win.compareLabel || 'Comparativo',
+            data: compVals,
+            backgroundColor: '#cbd5e1',
+            borderRadius: 6,
+            maxBarThickness: 32
+          });
+        }
+
+        charts.methods = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+              tooltip: {
+                callbacks: {
+                  label: (c) => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: {
+                beginAtZero: true,
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { size: 11 }, callback: (v) => formatCompactBRL(v) }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // Detalhamento por Modalidade (Cards + Tabela)
+    function renderMethodsBreakdown(currentRecords, compareRecords, selectedMethod) {
+      const miniCardsWrap = document.getElementById('methodMiniCards');
+      const tbody = document.getElementById('methodsBreakdownTableBody');
+
+      const allCurrentTotal = currentRecords.reduce((acc, r) => acc + getRecordTotal(r), 0);
+      document.getElementById('methodsTotalBadge').textContent = `Total Bruto (Todas Modalidades): ${formatCurrency(allCurrentTotal)}`;
+
+      const rowsData = PAYMENT_METHODS.map(pm => {
+        const curr = currentRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0);
+        const comp = compareRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0);
+        const diff = curr - comp;
+        const pctChange = comp > 0 ? ((curr - comp) / comp) * 100 : (curr > 0 ? 100 : 0);
+        const share = allCurrentTotal > 0 ? (curr / allCurrentTotal) * 100 : 0;
+        const daysWithMethod = currentRecords.filter(r => (Number(r[pm.key]) || 0) > 0).length;
+        const avgPerActiveDay = daysWithMethod > 0 ? curr / daysWithMethod : 0;
+
+        return { ...pm, curr, comp, diff, pctChange, share, avgPerActiveDay };
+      });
+
+      // Mini cards
+      miniCardsWrap.innerHTML = rowsData.map(item => {
+        const isSelected = selectedMethod === item.key;
+        const deltaText = formatPercent(item.pctChange, true);
+        const deltaColor = item.pctChange > 0.05
+          ? 'text-emerald-600 bg-emerald-50'
+          : item.pctChange < -0.05
+          ? 'text-rose-600 bg-rose-50'
+          : 'text-slate-600 bg-slate-100';
+
+        return `
+          <div
+            onclick="selectMethodFromCard('${item.key}')"
+            class="rounded-xl border p-3.5 transition cursor-pointer ${
+              isSelected
+                ? 'border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-500/15'
+                : 'border-slate-200/80 bg-slate-50/40 hover:bg-white hover:border-slate-300'
+            }"
+            title="Clique para filtrar o dashboard por ${item.label}"
+          >
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+                ${item.label}
+              </span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${deltaColor}">
+                ${deltaText}
+              </span>
+            </div>
+            <div class="text-base font-bold text-slate-900 tabular-nums">
+              ${formatCurrency(item.curr)}
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+              <span>${item.share.toFixed(1).replace('.', ',')}% do bruto</span>
+              <span>Média: ${formatCompactBRL(item.avgPerActiveDay)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Tabela de modalidades
+      tbody.innerHTML = rowsData.map(item => {
+        const diffClass = item.diff > 0 ? 'text-emerald-600 font-semibold' : item.diff < 0 ? 'text-rose-600 font-semibold' : 'text-slate-500';
+        const pctClass = item.pctChange > 0.05 ? 'text-emerald-600 font-semibold' : item.pctChange < -0.05 ? 'text-rose-600 font-semibold' : 'text-slate-500';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-4 py-3 font-medium text-slate-800 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+              ${item.label}
+            </td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900">${formatCurrency(item.curr)}</td>
+            <td class="px-4 py-3 text-right text-slate-500">${formatCurrency(item.comp)}</td>
+            <td class="px-4 py-3 text-right ${diffClass}">${item.diff > 0 ? '+' : ''}${formatCurrency(item.diff)}</td>
+            <td class="px-4 py-3 text-right ${pctClass}">${formatPercent(item.pctChange, true)}</td>
+            <td class="px-4 py-3 text-right text-slate-700">${item.share.toFixed(1).replace('.', ',')}%</td>
+            <td class="px-4 py-3 text-right text-slate-600">${formatCurrency(item.avgPerActiveDay)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selectMethodFromCard(methodKey) {
+      const sel = document.getElementById('filterPaymentMethod');
+      sel.value = sel.value === methodKey ? 'all' : methodKey;
+      renderAll();
+    }
+
+    // Tabela Comparativa Mensal (Mês a Mês)
+    function renderMonthlyComparisonTable(win, methodKey) {
+      const tbody = document.getElementById('monthlyComparisonTableBody');
+      const focusYear = win.start.getFullYear();
+      document.getElementById('monthlyTableSubtitle').textContent =
+        `Consolidação de ${focusYear} mês a mês com variação vs. mês anterior e mesmo mês de ${focusYear - 1}`;
+
+      const rows = [];
+      for (let m = 0; m < 12; m++) {
+        const mPrefix = `${focusYear}-${String(m + 1).padStart(2, '0')}`;
+        const prevMonthDate = new Date(focusYear, m - 1, 1);
+        const prevMPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+        const lastYearPrefix = `${focusYear - 1}-${String(m + 1).padStart(2, '0')}`;
+
+        const monthRecs = salesData.filter(r => r.date.startsWith(mPrefix));
+        const prevMonthRecs = salesData.filter(r => r.date.startsWith(prevMPrefix));
+        const lastYearRecs = salesData.filter(r => r.date.startsWith(lastYearPrefix));
+
+        const total = monthRecs.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+        const prevTotal = prevMonthRecs.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+        const lastYearTotal = lastYearRecs.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+
+        const activeDays = monthRecs.filter(r => getRecordMethodValue(r, methodKey) > 0).length;
+        const daysInMonth = new Date(focusYear, m + 1, 0).getDate();
+        const avgDaily = total / daysInMonth;
+
+        const vsPrevPct = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null;
+        const vsLastYearPct = lastYearTotal > 0 ? ((total - lastYearTotal) / lastYearTotal) * 100 : null;
+
+        // Top modalidade do mês
+        const mSums = PAYMENT_METHODS.map(pm => ({
+          label: pm.label.replace('Cartão ', ''),
+          val: monthRecs.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0)
+        })).sort((a, b) => b.val - a.val);
+
+        const topMethodText = mSums[0] && mSums[0].val > 0 ? mSums[0].label : '—';
+
+        rows.push({
+          m,
+          name: `${MONTH_NAMES_FULL[m]} / ${focusYear}`,
+          total,
+          activeDays,
+          avgDaily,
+          vsPrevPct,
+          vsLastYearPct,
+          topMethodText
+        });
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const renderDelta = (pct) => {
+          if (pct === null || pct === undefined) return '<span class="text-slate-400">—</span>';
+          const cls = pct > 0.05 ? 'text-emerald-600 font-semibold' : pct < -0.05 ? 'text-rose-600 font-semibold' : 'text-slate-500';
+          return `<span class="${cls}">${formatPercent(pct, true)}</span>`;
+        };
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-4 py-2.5 font-medium text-slate-800">${r.name}</td>
+            <td class="px-4 py-2.5 text-right font-semibold text-slate-900">${formatCurrency(r.total)}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${r.activeDays}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${formatCurrency(r.avgDaily)}</td>
+            <td class="px-4 py-2.5 text-right">${renderDelta(r.vsPrevPct)}</td>
+            <td class="px-4 py-2.5 text-right">${renderDelta(r.vsLastYearPct)}</td>
+            <td class="px-4 py-2.5 text-left">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
+                ${r.topMethodText}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =====================================================================
+    // LANÇAMENTOS, MODAL, EDIÇÃO E EXCLUSÃO
+    // =====================================================================
+    function initInlineFormDefaults() {
+      const editId = document.getElementById('inlineEditId').value;
+      if (!editId) {
+        const todayISO = formatDateISO(new Date());
+        document.getElementById('inlineDate').value = todayISO;
+        checkExistingDate('inline');
+      }
+      updateTotalPreview('inline');
+    }
+
+    function openEntryModal(recordId = null) {
+      const modal = document.getElementById('entryModal');
+      const title = document.getElementById('modalTitle');
+
+      if (recordId) {
+        const rec = salesData.find(r => r.id === recordId);
+        if (rec) {
+          title.textContent = `Editar Venda — ${formatDateBR(rec.date)}`;
+          document.getElementById('modalEditId').value = rec.id;
+          document.getElementById('modalDate').value = rec.date;
+          document.getElementById('modalNotes').value = rec.notes || '';
+          document.getElementById('modalDinheiro').value = Number(rec.dinheiro || 0).toFixed(2);
+          document.getElementById('modalDebito').value = Number(rec.debito || 0).toFixed(2);
+          document.getElementById('modalCredito').value = Number(rec.credito || 0).toFixed(2);
+          document.getElementById('modalParcelado').value = Number(rec.parcelado || 0).toFixed(2);
+          document.getElementById('modalPix').value = Number(rec.pix || 0).toFixed(2);
+          document.getElementById('modalExistingHint').classList.add('hidden');
+        }
+      } else {
+        title.textContent = 'Lançar Venda do Dia';
+        document.getElementById('modalEditId').value = '';
+        document.getElementById('modalDate').value = formatDateISO(new Date());
+        document.getElementById('modalNotes').value = '';
+        document.getElementById('modalDinheiro').value = '0.00';
+        document.getElementById('modalDebito').value = '0.00';
+        document.getElementById('modalCredito').value = '0.00';
+        document.getElementById('modalParcelado').value = '0.00';
+        document.getElementById('modalPix').value = '0.00';
+        checkExistingDate('modal');
+      }
+
+      updateTotalPreview('modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('modalDinheiro').focus();
+      lucide.createIcons();
+    }
+
+    function closeEntryModal() {
+      const modal = document.getElementById('entryModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function checkExistingDate(prefix) {
+      const dateVal = document.getElementById(`${prefix}Date`).value;
+      const editId = document.getElementById(`${prefix}EditId`).value;
+      const hint = document.getElementById(`${prefix}ExistingHint`);
+
+      if (!dateVal) {
+        hint.classList.add('hidden');
+        return;
+      }
+
+      const existing = salesData.find(r => r.date === dateVal && r.id !== editId);
+      hint.classList.toggle('hidden', !existing);
+    }
+
+    function updateTotalPreview(prefix) {
+      const sum =
+        (parseFloat(document.getElementById(`${prefix}Dinheiro`).value) || 0) +
+        (parseFloat(document.getElementById(`${prefix}Debito`).value) || 0) +
+        (parseFloat(document.getElementById(`${prefix}Credito`).value) || 0) +
+        (parseFloat(document.getElementById(`${prefix}Parcelado`).value) || 0) +
+        (parseFloat(document.getElementById(`${prefix}Pix`).value) || 0);
+
+      document.getElementById(`${prefix}TotalPreview`).textContent = formatCurrency(sum);
+    }
+
+    function handleFormSubmit(event, prefix) {
+      event.preventDefault();
+
+      const dateVal = document.getElementById(`${prefix}Date`).value;
+      if (!dateVal) return;
+
+      const editId = document.getElementById(`${prefix}EditId`).value;
+      const notesVal = document.getElementById(`${prefix}Notes`).value.trim();
+
+      const dinheiro = Math.max(0, parseFloat(document.getElementById(`${prefix}Dinheiro`).value) || 0);
+      const debito = Math.max(0, parseFloat(document.getElementById(`${prefix}Debito`).value) || 0);
+      const credito = Math.max(0, parseFloat(document.getElementById(`${prefix}Credito`).value) || 0);
+      const parcelado = Math.max(0, parseFloat(document.getElementById(`${prefix}Parcelado`).value) || 0);
+      const pix = Math.max(0, parseFloat(document.getElementById(`${prefix}Pix`).value) || 0);
+
+      // Se o usuário estiver lançando dados reais, deixa de marcar como amostra ilustrativa
+      if (isSampleData) {
+        // Pergunta se quer substituir os dados de exemplo ou manter/mesclar
+        const replaceSample = confirm(
+          'Você ainda está com dados ilustrativos de exemplo.
+
+Clique em OK para iniciar sua base real apenas com seus lançamentos (apagando os exemplos), ou Cancelar para adicionar este lançamento junto.'
+        );
+        if (replaceSample) {
+          salesData = [];
+        }
+        isSampleData = false;
+      }
+
+      // Verifica se já existe registro para essa data
+      const existingIdxByDate = salesData.findIndex(r => r.date === dateVal);
+      const existingIdxById = editId ? salesData.findIndex(r => r.id === editId) : -1;
+
+      const newRecord = {
+        id: editId || (existingIdxByDate >= 0 ? salesData[existingIdxByDate].id : `${dateVal}-${Date.now()}`),
+        date: dateVal,
+        dinheiro: Math.round(dinheiro * 100) / 100,
+        debito: Math.round(debito * 100) / 100,
+        credito: Math.round(credito * 100) / 100,
+        parcelado: Math.round(parcelado * 100) / 100,
+        pix: Math.round(pix * 100) / 100,
+        notes: notesVal
+      };
+
+      if (existingIdxById >= 0) {
+        salesData[existingIdxById] = newRecord;
+      } else if (existingIdxByDate >= 0) {
+        salesData[existingIdxByDate] = newRecord;
+      } else {
+        salesData.push(newRecord);
+      }
+
+      salesData.sort((a, b) => b.date.localeCompare(a.date));
+      saveData(false);
+
+      if (prefix === 'modal') {
+        closeEntryModal();
+      } else {
+        cancelInlineEdit();
+      }
+
+      renderAll();
+      showToast(`Venda do dia ${formatDateBR(dateVal)} salva (${formatCurrency(getRecordTotal(newRecord))}).`, 'success');
+    }
+
+    function startInlineEdit(recordId) {
+      const rec = salesData.find(r => r.id === recordId);
+      if (!rec) return;
+
+      switchTab('lancamentos');
+
+      document.getElementById('inlineFormTitle').textContent = `Editando Venda (${formatDateBR(rec.date)})`;
+      document.getElementById('inlineSubmitLabel').textContent = 'Atualizar Venda do Dia';
+      document.getElementById('inlineCancelEditBtn').classList.remove('hidden');
+      document.getElementById('inlineExistingHint').classList.add('hidden');
+
+      document.getElementById('inlineEditId').value = rec.id;
+      document.getElementById('inlineDate').value = rec.date;
+      document.getElementById('inlineNotes').value = rec.notes || '';
+      document.getElementById('inlineDinheiro').value = Number(rec.dinheiro || 0).toFixed(2);
+      document.getElementById('inlineDebito').value = Number(rec.debito || 0).toFixed(2);
+      document.getElementById('inlineCredito').value = Number(rec.credito || 0).toFixed(2);
+      document.getElementById('inlineParcelado').value = Number(rec.parcelado || 0).toFixed(2);
+      document.getElementById('inlinePix').value = Number(rec.pix || 0).toFixed(2);
+
+      updateTotalPreview('inline');
+    }
+
+    function cancelInlineEdit() {
+      document.getElementById('inlineFormTitle').textContent = 'Lançamento Diário de Vendas';
+      document.getElementById('inlineSubmitLabel').textContent = 'Salvar Venda do Dia';
+      document.getElementById('inlineCancelEditBtn').classList.add('hidden');
+      document.getElementById('inlineEditId').value = '';
+      document.getElementById('inlineDate').value = formatDateISO(new Date());
+      document.getElementById('inlineNotes').value = '';
+      document.getElementById('inlineDinheiro').value = '0.00';
+      document.getElementById('inlineDebito').value = '0.00';
+      document.getElementById('inlineCredito').value = '0.00';
+      document.getElementById('inlineParcelado').value = '0.00';
+      document.getElementById('inlinePix').value = '0.00';
+      checkExistingDate('inline');
+      updateTotalPreview('inline');
+    }
+
+    function deleteSaleRecord(recordId) {
+      const rec = salesData.find(r => r.id === recordId);
+      if (!rec) return;
+      if (!confirm(`Excluir o lançamento do dia ${formatDateBR(rec.date)} (${formatCurrency(getRecordTotal(rec))})?`)) {
+        return;
+      }
+      salesData = salesData.filter(r => r.id !== recordId);
+      saveData(isSampleData);
+      renderAll();
+      showToast('Lançamento excluído.', 'info');
+    }
+
+    function renderLedgerTable() {
+      const tbody = document.getElementById('ledgerTableBody');
+      const countLabel = document.getElementById('ledgerCountLabel');
+      const search = (document.getElementById('ledgerSearchInput').value || '').trim().toLowerCase();
+      const monthFilter = document.getElementById('ledgerMonthFilter').value;
+
+      const filtered = salesData.filter(r => {
+        if (monthFilter && !r.date.startsWith(monthFilter)) return false;
+        if (search) {
+          const brDate = formatDateBR(r.date).toLowerCase();
+          const notes = (r.notes || '').toLowerCase();
+          if (!r.date.includes(search) && !brDate.includes(search) && !notes.includes(search)) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      const sumFiltered = filtered.reduce((acc, r) => acc + getRecordTotal(r), 0);
+      countLabel.textContent = `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'} • Soma: ${formatCurrency(sumFiltered)}`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="px-4 py-10 text-center text-slate-400 text-sm">
+              Nenhum lançamento encontrado com os filtros atuais.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.slice(0, 150).map(r => {
+        const total = getRecordTotal(r);
+        const dow = WEEKDAY_NAMES_SHORT[parseDateISO(r.date).getDay()];
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="px-3.5 py-2.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-800">${formatDateBR(r.date)}</div>
+              <div class="text-[11px] text-slate-400">${dow}${r.notes ? ' • ' + escapeHtml(r.notes) : ''}</div>
+            </td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.dinheiro)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.debito)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.credito)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.parcelado)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.pix)}</td>
+            <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">${formatCurrency(total)}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <button
+                type="button"
+                onclick="startInlineEdit('${r.id}')"
+                class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                title="Editar"
+              >
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button
+                type="button"
+                onclick="deleteSaleRecord('${r.id}')"
+                class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                title="Excluir"
+              >
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =====================================================================
+    // EXPORTAÇÃO EXCEL (.XLSX) E CSV
+    // =====================================================================
+    function exportToExcel() {
+      if (!salesData.length) {
+        showToast('Não há lançamentos para exportar.', 'info');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+
+      // Aba 1: Lançamentos Diários
+      const dailyRows = [...salesData]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(r => ({
+          'Data': formatDateBR(r.date),
+          'Dia da Semana': WEEKDAY_NAMES_SHORT[parseDateISO(r.date).getDay()],
+          'Dinheiro (R$)': Number(r.dinheiro || 0),
+          'Cartão Débito (R$)': Number(r.debito || 0),
+          'Cartão Crédito (R$)': Number(r.credito || 0),
+          'Cartão Parcelado (R$)': Number(r.parcelado || 0),
+          'Pix (R$)': Number(r.pix || 0),
+          'Total Bruto (R$)': Number(getRecordTotal(r).toFixed(2)),
+          'Observação': r.notes || ''
+        }));
+
+      const wsDaily = XLSX.utils.json_to_sheet(dailyRows);
+      wsDaily['!cols'] = [
+        { wch: 13 }, { wch: 14 }, { wch: 15 }, { wch: 16 },
+        { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 17 }, { wch: 24 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsDaily, 'Lancamentos_Diarios');
+
+      // Aba 2: Resumo Mensal
+      const monthMap = {};
+      salesData.forEach(r => {
+        const ym = r.date.slice(0, 7);
+        if (!monthMap[ym]) {
+          monthMap[ym] = { ym, dinheiro: 0, debito: 0, credito: 0, parcelado: 0, pix: 0, total: 0, dias: 0 };
+        }
+        monthMap[ym].dinheiro += Number(r.dinheiro || 0);
+        monthMap[ym].debito += Number(r.debito || 0);
+        monthMap[ym].credito += Number(r.credito || 0);
+        monthMap[ym].parcelado += Number(r.parcelado || 0);
+        monthMap[ym].pix += Number(r.pix || 0);
+        monthMap[ym].total += getRecordTotal(r);
+        monthMap[ym].dias += 1;
+      });
+
+      const monthlyRows = Object.values(monthMap)
+        .sort((a, b) => a.ym.localeCompare(b.ym))
+        .map(m => {
+          const [y, mo] = m.ym.split('-').map(Number);
+          return {
+            'Mês/Ano': `${MONTH_NAMES_SHORT[mo - 1]}/${y}`,
+            'Dias c/ Lançamento': m.dias,
+            'Dinheiro (R$)': Number(m.dinheiro.toFixed(2)),
+            'Débito (R$)': Number(m.debito.toFixed(2)),
+            'Crédito (R$)': Number(m.credito.toFixed(2)),
+            'Parcelado (R$)': Number(m.parcelado.toFixed(2)),
+            'Pix (R$)': Number(m.pix.toFixed(2)),
+            'Faturamento Bruto (R$)': Number(m.total.toFixed(2)),
+            'Média p/ Dia Lançado (R$)': Number((m.dias ? m.total / m.dias : 0).toFixed(2))
+          };
+        });
+
+      const wsMonthly = XLSX.utils.json_to_sheet(monthlyRows);
+      wsMonthly['!cols'] = [
+        { wch: 12 }, { wch: 18 }, { wch: 15 }, { wch: 14 },
+        { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 20 }, { wch: 22 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsMonthly, 'Resumo_Mensal');
+
+      const todayStr = formatDateISO(new Date());
+      XLSX.writeFile(wb, `vendas_loja_${todayStr}.xlsx`);
+      showToast('Planilha Excel (.xlsx) exportada com sucesso!', 'success');
+    }
+
+    function exportToCSV() {
+      if (!salesData.length) {
+        showToast('Não há lançamentos para exportar.', 'info');
+        return;
+      }
+
+      const headers = ['Data', 'Dinheiro', 'Cartao_Debito', 'Cartao_Credito', 'Cartao_Parcelado', 'Pix', 'Total_Bruto', 'Observacao'];
+      const sorted = [...salesData].sort((a, b) => a.date.localeCompare(b.date));
+
+      const lines = [headers.join(';')];
+      sorted.forEach(r => {
+        const vals = [
+          formatDateBR(r.date),
+          Number(r.dinheiro || 0).toFixed(2).replace('.', ','),
+          Number(r.debito || 0).toFixed(2).replace('.', ','),
+          Number(r.credito || 0).toFixed(2).replace('.', ','),
+          Number(r.parcelado || 0).toFixed(2).replace('.', ','),
+          Number(r.pix || 0).toFixed(2).replace('.', ','),
+          getRecordTotal(r).toFixed(2).replace('.', ','),
+          `"${(r.notes || '').replace(/"/g, '""')}"`
+        ];
+        lines.push(vals.join(';'));
+      });
+
+      const blob = new Blob(['﻿' + lines.join('
+')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vendas_loja_${formatDateISO(new Date())}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo CSV exportado com sucesso!', 'success');
+    }
+
+    // Toast Notification
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'success'
+        ? 'bg-slate-900 text-white border-emerald-500/40'
+        : 'bg-slate-900 text-white border-slate-700';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 ${bg}`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : 'bg-indigo-400'}"></span>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 250ms ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    // Atalho ESC para fechar modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeEntryModal();
+        closeDataMenu();
+      }
+    });
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      loadInitialData();
+      initFilterDefaults();
+      renderAll();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
