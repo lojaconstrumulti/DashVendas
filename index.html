@@ -1,1 +1,1787 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão &amp; Inteligência de Vendas | Dashboard Comercial</title>
 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) para exportação real de planilha Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Firebase SDK (compatível para configuração simples via objeto FIREBASE_CONFIG) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-break-inside-avoid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- CABEÇALHO ESCURO VENDASPRO ANALYTICS -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-lg sm:text-xl font-bold tracking-tight text-white">VendasPro Analytics</span>
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+                <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="syncStatusText">Modo Local (0 dias salvos)</span>
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Gestão &amp; Inteligência de Vendas • Dashboard Analítico</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openEntryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>+ Lançar</span>
+          </button>
+          <button type="button" onclick="exportBackupJSON()" title="Baixar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Backup</span>
+          </button>
+          <button type="button" onclick="document.getElementById('importJsonInput').click()" title="Restaurar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Restaurar</span>
+          </button>
+                    <button type="button" onclick="openSecurityModal()" title="Configurar segurança (Biometria / PIN)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="shield" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Segurança</span>
+          </button>
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+        </div>
+      </div>
+
+      <!-- NAVEGAÇÃO EM ABAS -->
+      <nav class="grid grid-cols-2 gap-2">
+        <button id="tab-dashboard" type="button" onclick="switchTab('dashboard')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button id="tab-lancamentos" type="button" onclick="switchTab('lancamentos')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <i data-lucide="list-plus" class="w-4 h-4"></i>
+          <span>Lançar &amp; Histórico</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- BANNER DE BASE VAZIA (SEM DADOS FICTÍCIOS AUTOMÁTICOS) -->
+    <div id="emptyStateBox" class="hidden bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-sm no-print">
+      <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-2.5">
+        <i data-lucide="plus-circle" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-base sm:text-lg font-bold text-slate-900">Nenhuma venda registrada ainda</h2>
+      <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1">
+        Comece lançando o fechamento bruto do dia. Seus lançamentos ficam salvos automaticamente.
+      </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onclick="openEntryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Lançar Primeira Venda</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ABA 1: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- BLOCO DE PERÍODO, COMPARATIVO, MODALIDADE E RELATÓRIOS -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 no-print">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div>
+            <label for="filterPeriod" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Período Principal</label>
+            <select id="filterPeriod" onchange="onPeriodFilterChange()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="current_month">Mês Atual</option>
+              <option value="previous_month">Mês Anterior</option>
+              <option value="specific_month">Escolher Mês / Ano...</option>
+              <option value="last_7_days">Últimos 7 Dias</option>
+              <option value="last_30_days">Últimos 30 Dias</option>
+              <option value="current_year">Ano Atual Completo</option>
+              <option value="custom">Intervalo Personalizado</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterCompareMode" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Comparar Desempenho Com</label>
+            <select id="filterCompareMode" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="previous_period">Período Anterior Equivalente</option>
+              <option value="same_period_last_year">Mesmo Período (Ano Passado)</option>
+              <option value="none">Sem Comparação</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterPaymentMethod" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Modalidade de Venda</label>
+            <select id="filterPaymentMethod" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="all">Todas as Modalidades</option>
+              <option value="dinheiro">💵 Dinheiro</option>
+              <option value="debito">💳 Cartão de Débito</option>
+              <option value="credito">💳 Cartão de Crédito</option>
+              <option value="parcelado">🗓️ Crédito Parcelado</option>
+              <option value="pix">⚡ Pix</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Relatórios</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="exportToExcel()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Excel</span>
+              </button>
+              <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span>CSV</span>
+              </button>
+              <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CAMPOS EXTRAS QUANDO ESCOLHER MÊS OU INTERVALO -->
+        <div id="specificMonthBox" class="hidden pt-2 border-t border-slate-100 max-w-xs">
+          <label for="filterSpecificMonth" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Mês de Referência</label>
+          <input type="month" id="filterSpecificMonth" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+        </div>
+
+        <div id="customRangeBox" class="hidden pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+          <div>
+            <label for="filterStartDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Data Inicial</label>
+            <input type="date" id="filterStartDate" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+          </div>
+          <div>
+            <label for="filterEndDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Data Final</label>
+            <input type="date" id="filterEndDate" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+          </div>
+        </div>
+
+        <!-- RODAPÉ DE DATAS DO PERÍODO PRINCIPAL E COMPARATIVO -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block"></span>
+            <span>Principal: <strong id="principalRangeText" class="text-slate-800">—</strong></span>
+          </div>
+          <div id="comparativeRangeRow" class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+            <span>Comparativo: <strong id="comparativeRangeText" class="text-slate-700">—</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Faturamento Bruto</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTotalRevenue" class="text-2xl font-bold text-slate-900 tabular-nums">R$ 0,00</div>
+          <div id="kpiTotalSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">Anterior: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Crescimento vs Ant.</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="kpiDeltaPercent" class="text-2xl font-bold text-slate-900 tabular-nums">0,0%</span>
+            <span id="kpiDeltaBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">—</span>
+          </div>
+          <div id="kpiDeltaLabel" class="mt-1.5 text-xs text-slate-500 tabular-nums">Diferença: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Média Diária</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiDailyAvg" class="text-2xl font-bold text-slate-900 tabular-nums">R$ 0,00</div>
+          <div id="kpiDailyAvgSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">0 dias com venda</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Melhor Dia Semana</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiBestWeekday" class="text-2xl font-bold text-slate-900">—</div>
+          <div id="kpiBestWeekdaySub" class="mt-1.5 text-xs text-slate-500 tabular-nums">Total: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Modalidade Líder</span>
+            <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center"><i data-lucide="credit-card" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTopMethod" class="text-2xl font-bold text-slate-900">—</div>
+          <div id="kpiTopMethodSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">0% do faturamento</div>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS (2x2) -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho Diário Comparativo</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Evolução dia a dia sobreposta (Período Principal vs. Comparativo)</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnDailyModeDay" type="button" onclick="setDailyChartMode('day')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Dia a Dia</button>
+              <button id="btnDailyModeAccum" type="button" onclick="setDailyChartMode('accum')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Acumulado</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartDailyComparison"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (12 Meses)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Faturamento mês a mês (Ano Atual vs Anterior)</p>
+            </div>
+            <span id="monthlyHighlightBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 tabular-nums">Melhor mês: —</span>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartMonthlyComparison"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Performance por Dia da Semana</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Faturamento acumulado de Segunda a Domingo</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnWeekdayModeTotal" type="button" onclick="setWeekdayChartMode('total')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Total</button>
+              <button id="btnWeekdayModeAvg" type="button" onclick="setWeekdayChartMode('avg')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Média</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartWeekdayPerformance"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho por Modalidade de Venda</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Distribuição (%) e comparativo por forma de pagamento</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnMethodModeCompare" type="button" onclick="setMethodChartMode('compare')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Mix de Recebimentos</button>
+              <button id="btnMethodModeShare" type="button" onclick="setMethodChartMode('share')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Participação (%)</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartPaymentMethods"></canvas></div>
+        </div>
+      </div>
+
+      <!-- DETALHAMENTO POR MODALIDADE -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Detalhamento por Modalidade de Pagamento</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Valor bruto, participação percentual e variação contra o comparativo</p>
+          </div>
+          <span id="methodsTotalBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full tabular-nums">Total Bruto: R$ 0,00</span>
+        </div>
+
+        <div id="methodMiniCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mb-5"></div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Modalidade</th>
+                <th class="px-4 py-3 text-right">Período Atual</th>
+                <th class="px-4 py-3 text-right">Período Comparado</th>
+                <th class="px-4 py-3 text-right">Diferença (R$)</th>
+                <th class="px-4 py-3 text-right">Variação (%)</th>
+                <th class="px-4 py-3 text-right">% do Total</th>
+                <th class="px-4 py-3 text-right">Média / Dia Ativo</th>
+              </tr>
+            </thead>
+            <tbody id="methodsBreakdownTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TABELA MENSAL -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (Mês a Mês)</h2>
+          <p id="monthlyTableSubtitle" class="text-xs text-slate-500 mt-0.5">Visão consolidada por mês</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Mês</th>
+                <th class="px-4 py-3 text-right">Faturamento Bruto</th>
+                <th class="px-4 py-3 text-right">Dias c/ Venda</th>
+                <th class="px-4 py-3 text-right">Média Diária</th>
+                <th class="px-4 py-3 text-right">vs. Mês Anterior</th>
+                <th class="px-4 py-3 text-right">vs. Mesmo Mês (Ano Ant.)</th>
+                <th class="px-4 py-3 text-left">Principal Modalidade</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyComparisonTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: LANÇAR & HISTÓRICO -->
+    <section id="view-lancamentos" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
+            <div>
+              <h2 id="inlineFormTitle" class="text-base font-bold text-slate-900">Lançar Vendas do Dia</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Informe o valor bruto por modalidade</p>
+            </div>
+            <button id="inlineCancelEditBtn" type="button" onclick="cancelInlineEdit()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer">Cancelar</button>
+          </div>
+
+          <form id="inlineSaleForm" onsubmit="handleFormSubmit(event, 'inline')" class="space-y-4">
+            <input type="hidden" id="inlineEditId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="inlineDate" class="block text-xs font-semibold text-slate-700 mb-1">Data da Venda *</label>
+                <input type="date" id="inlineDate" required onchange="checkExistingDate('inline')" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
+              </div>
+              <div>
+                <label for="inlineNotes" class="block text-xs font-semibold text-slate-700 mb-1">Observação (Opcional)</label>
+                <input type="text" id="inlineNotes" placeholder="Ex.: Feriado, sábado..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
+              </div>
+            </div>
+
+            <div id="inlineExistingHint" class="hidden text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Já existe lançamento nesta data. Salvar irá atualizar o dia.
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inlineDinheiro" class="block text-xs font-semibold text-slate-700 mb-1">Dinheiro (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineDinheiro" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineDebito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Débito (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineDebito" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineCredito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Crédito (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineCredito" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineParcelado" class="block text-xs font-semibold text-slate-700 mb-1">Parcelado (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineParcelado" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="inlinePix" class="block text-xs font-semibold text-slate-700 mb-1">Pix (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlinePix" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-900 text-white p-4 flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-300 font-medium">Total Bruto do Dia</div>
+                <div class="text-[11px] text-slate-400">Soma automática das modalidades</div>
+              </div>
+              <div id="inlineTotalPreview" class="text-xl font-bold tabular-nums text-emerald-400">R$ 0,00</div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+              <span id="inlineSubmitLabel">Salvar Lançamento</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Histórico de Lançamentos</h2>
+              <p id="ledgerCountLabel" class="text-xs text-slate-500 mt-0.5">0 registros encontrados</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="ledgerSearchInput" oninput="renderLedgerTable()" placeholder="Buscar data ou obs..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none w-44" />
+              <input type="month" id="ledgerMonthFilter" onchange="renderLedgerTable()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-3.5 py-3 text-left">Data / Dia</th>
+                  <th class="px-3 py-3 text-right">Dinheiro</th>
+                  <th class="px-3 py-3 text-right">Débito</th>
+                  <th class="px-3 py-3 text-right">Crédito</th>
+                  <th class="px-3 py-3 text-right">Parcelado</th>
+                  <th class="px-3 py-3 text-right">Pix</th>
+                  <th class="px-3.5 py-3 text-right font-bold text-slate-700">Total Bruto</th>
+                  <th class="px-3 py-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL DE LANÇAMENTO RÁPIDO -->
+  <div id="entryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold">Lançamento Rápido</h3>
+          <p class="text-xs text-slate-400">Fechamento bruto do dia</p>
+        </div>
+        <button type="button" onclick="closeEntryModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="modalSaleForm" onsubmit="handleFormSubmit(event, 'modal')" class="p-6 space-y-4">
+        <input type="hidden" id="modalEditId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="modalDate" class="block text-xs font-semibold text-slate-700 mb-1">Data da Venda *</label>
+            <input type="date" id="modalDate" required onchange="checkExistingDate('modal')" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
+          </div>
+          <div>
+            <label for="modalNotes" class="block text-xs font-semibold text-slate-700 mb-1">Observação (Opcional)</label>
+            <input type="text" id="modalNotes" placeholder="Ex.: Movimento sábado" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
+          </div>
+        </div>
+
+        <div id="modalExistingHint" class="hidden text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          Já existe lançamento para esta data. Ao salvar, o registro será atualizado.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="modalDinheiro" class="block text-xs font-semibold text-slate-700 mb-1">💵 Dinheiro (R$)</label>
+            <input type="number" step="0.01" min="0" id="modalDinheiro" value="0.00" oninput="updateTotalPreview('modal')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+          </div>
+          <div>
+            <label for="modalDebito" class="block text-xs font-semibold text-slate-700 mb-1">💳 Débito (R$)</label>
+            <input type="number" step="0.01" min="0" id="modalDebito" value="0.00" oninput="updateTotalPreview('modal')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+          </div>
+          <div>
+            <label for="modalCredito" class="block text-xs font-semibold text-slate-700 mb-1">💳 Crédito (R$)</label>
+            <input type="number" step="0.01" min="0" id="modalCredito" value="0.00" oninput="updateTotalPreview('modal')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+          </div>
+          <div>
+            <label for="modalParcelado" class="block text-xs font-semibold text-slate-700 mb-1">🗓️ Parcelado (R$)</label>
+            <input type="number" step="0.01" min="0" id="modalParcelado" value="0.00" oninput="updateTotalPreview('modal')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="modalPix" class="block text-xs font-semibold text-slate-700 mb-1">⚡ Pix (R$)</label>
+            <input type="number" step="0.01" min="0" id="modalPix" value="0.00" oninput="updateTotalPreview('modal')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Total do Dia</span>
+          <span id="modalTotalPreview" class="text-lg font-bold tabular-nums text-emerald-400">R$ 0,00</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeEntryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm cursor-pointer">Salvar Venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  
+  <!-- TELA DE BLOQUEIO / SEGURANÇA (BIOMETRIA / PASSKEY + PIN PADRÃO) -->
+  <div id="securityLockScreen" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/95 backdrop-blur-md p-4 no-print">
+    <div class="bg-slate-900 border border-slate-800 text-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-5">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center mx-auto">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <h2 id="lockTitle" class="text-lg font-bold tracking-tight">Acesso Restrito</h2>
+        <p id="lockSubtitle" class="text-xs text-slate-400">Confirme sua identidade para visualizar e gerenciar as vendas</p>
+      </div>
+
+      <div id="biometricAuthBox" class="hidden space-y-2">
+        <button type="button" onclick="authenticateWithBiometrics()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+          <i data-lucide="fingerprint" class="w-5 h-5"></i>
+          <span>Desbloquear com Biometria</span>
+        </button>
+        <p class="text-[11px] text-center text-slate-400">Usa a biometria / chave de acesso (Passkey) do aparelho</p>
+      </div>
+
+      <form id="pinUnlockForm" onsubmit="handlePinUnlock(event)" class="space-y-3">
+        <div>
+          <label for="unlockPinInput" class="block text-xs font-semibold text-slate-300 mb-1">PIN / Senha Padrão de Acesso</label>
+          <input type="password" inputmode="numeric" maxlength="12" id="unlockPinInput" placeholder="Digite seu PIN" required class="w-full rounded-xl bg-slate-800 border border-slate-700 focus:border-indigo-500 px-3.5 py-2.5 text-sm font-semibold text-white tracking-widest outline-none tabular-nums" />
+        </div>
+        <p id="lockErrorMsg" class="hidden text-xs font-medium text-rose-400">Código incorreto. Tente novamente.</p>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+          Entrar com PIN
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIGURAÇÃO DE SEGURANÇA (BIOMETRIA + PIN) -->
+  <div id="securitySettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Segurança de Acesso</h3>
+          <p class="text-xs text-slate-400">Proteja o painel com PIN padrão e biometria</p>
+        </div>
+        <button type="button" onclick="closeSecurityModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 text-sm">
+        <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <div class="font-semibold text-slate-800">Exigir bloqueio ao abrir</div>
+            <div class="text-xs text-slate-500">Bloqueia o painel ao carregar ou trocar de aba</div>
+          </div>
+          <input type="checkbox" id="secRequireLock" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </div>
+
+        <div>
+          <label for="secPinInput" class="block text-xs font-semibold text-slate-700 mb-1">PIN Padrão (4 a 12 dígitos/caracteres)</label>
+          <input type="password" id="secPinInput" placeholder="Ex.: 1234 ou sua senha" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 outline-none" />
+          <p class="text-[11px] text-slate-500 mt-1">Deixe em branco para desativar o PIN.</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold text-slate-800 text-xs sm:text-sm">Biometria / Chave de Acesso (Passkey)</div>
+              <div id="secBioStatusText" class="text-[11px] text-slate-600">Verificando suporte do navegador...</div>
+            </div>
+            <button id="secRegisterBioBtn" type="button" onclick="registerBiometricCredential()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+              Cadastrar
+            </button>
+          </div>
+          <button id="secClearBioBtn" type="button" onclick="clearBiometricCredential()" class="hidden text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">
+            Remover biometria deste aparelho
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="lockAppNow()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            Bloquear Agora
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSecurityModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancelar</button>
+            <button type="button" onclick="saveSecuritySettings()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO DO FIREBASE (PREENCHA QUANDO FOR ATIVAR A NUVEM)
+    // Deixe apiKey vazio ("") para usar apenas o armazenamento local do aparelho.
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAqMRVr9cRaEkLyrgiky9J5-74oAz9ciD0",
+      authDomain: "dash-venda.firebaseapp.com",
+      databaseURL: "https://dash-venda-default-rtdb.firebaseio.com",
+      projectId: "dash-venda",
+      storageBucket: "dash-venda.firebasestorage.app",
+      messagingSenderId: "594402008987",
+      appId: "1:594402008987:web:c0c0e40c7d165023770b3e"
+    };
+    const FIREBASE_PATH = "dashvendas/registros";
+
+    const STORAGE_KEY = 'dashvendas_vendaspro_v1';
+
+    const PAYMENT_METHODS = [
+      { key: 'dinheiro', label: 'Dinheiro', color: '#10b981' },
+      { key: 'debito', label: 'Cartão Débito', color: '#3b82f6' },
+      { key: 'credito', label: 'Cartão Crédito', color: '#6366f1' },
+      { key: 'parcelado', label: 'Crédito Parcelado', color: '#f59e0b' },
+      { key: 'pix', label: 'Pix', color: '#8b5cf6' }
+    ];
+
+    const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const MONTH_NAMES_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const WEEKDAY_NAMES_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+    let salesData = [];
+    let dailyChartMode = 'day';
+    let weekdayChartMode = 'total';
+    let methodChartMode = 'compare';
+    let cloudDbRef = null;
+    let cloudConnected = false;
+    const charts = { daily: null, monthly: null, weekday: null, methods: null };
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateISO(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateBR(isoStr) {
+      const d = parseDateISO(isoStr);
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function formatMonthYearBR(year, monthIndex) {
+      return `${MONTH_NAMES_FULL[monthIndex]} / ${year}`;
+    }
+
+    function formatCurrency(val) {
+      return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatCompactBRL(val) {
+      const num = Number(val) || 0;
+      if (Math.abs(num) >= 1000000) return 'R$ ' + (num / 1000000).toFixed(1).replace('.', ',') + 'M';
+      if (Math.abs(num) >= 1000) return 'R$ ' + (num / 1000).toFixed(1).replace('.', ',') + 'k';
+      return formatCurrency(num);
+    }
+
+    function formatPercent(val, showSign = false) {
+      if (val === null || val === undefined || !isFinite(val)) return '—';
+      const formatted = Math.abs(val).toFixed(1).replace('.', ',') + '%';
+      if (!showSign) return formatted;
+      if (val > 0.05) return '+' + formatted;
+      if (val < -0.05) return '-' + formatted;
+      return '0,0%';
+    }
+
+    function getRecordTotal(rec) {
+      return (Number(rec.dinheiro) || 0) + (Number(rec.debito) || 0) + (Number(rec.credito) || 0) + (Number(rec.parcelado) || 0) + (Number(rec.pix) || 0);
+    }
+
+    function getRecordMethodValue(rec, methodKey) {
+      if (!methodKey || methodKey === 'all') return getRecordTotal(rec);
+      return Number(rec[methodKey]) || 0;
+    }
+
+    function updateStatusBadge() {
+      const textEl = document.getElementById('syncStatusText');
+      const dotEl = document.getElementById('syncStatusDot');
+      if (!textEl || !dotEl) return;
+      const countLabel = `${salesData.length} ${salesData.length === 1 ? 'dia salvo' : 'dias salvos'}`;
+      if (cloudConnected) {
+        textEl.textContent = `Nuvem Ativa (${countLabel})`;
+        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else {
+        textEl.textContent = `Modo Local (${countLabel})`;
+        dotEl.className = 'w-2 h-2 rounded-full bg-sky-400';
+      }
+    }
+
+    function loadInitialData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            salesData = parsed.sort((a, b) => b.date.localeCompare(a.date));
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao ler armazenamento local:', e);
+      }
+      salesData = [];
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(salesData));
+      } catch (e) {
+        console.error('Erro ao gravar localStorage:', e);
+      }
+      if (cloudDbRef) {
+        const objMap = {};
+        salesData.forEach(item => {
+          const key = item.date || item.id;
+          if (key) objMap[key] = item;
+        });
+        cloudDbRef.set(objMap).catch(err => {
+          console.error('Erro ao sincronizar com Firebase:', err);
+          showToast('Erro ao enviar para a nuvem. Mantido no aparelho.', 'info');
+        });
+      }
+      updateStatusBadge();
+    }
+
+    function initFirebaseIfConfigured() {
+      if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL || typeof firebase === 'undefined') {
+        cloudConnected = false;
+        updateStatusBadge();
+        return;
+      }
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        cloudDbRef = firebase.database().ref(FIREBASE_PATH);
+        cloudDbRef.on('value', (snapshot) => {
+          cloudConnected = true;
+          const val = snapshot.val();
+          if (val && typeof val === 'object') {
+            const list = Object.values(val).filter(item => item && item.date);
+            salesData = list.sort((a, b) => b.date.localeCompare(a.date));
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(salesData));
+            } catch (e) {}
+          }
+          updateStatusBadge();
+          renderAll();
+        }, (error) => {
+          console.error('Falha na leitura do Firebase:', error);
+          cloudConnected = false;
+          updateStatusBadge();
+        });
+      } catch (err) {
+        console.error('Erro ao iniciar Firebase:', err);
+        cloudConnected = false;
+        updateStatusBadge();
+      }
+    }
+
+    function switchTab(tabName) {
+      const isDash = tabName === 'dashboard';
+      document.getElementById('view-dashboard').classList.toggle('hidden', !isDash);
+      document.getElementById('view-lancamentos').classList.toggle('hidden', isDash);
+
+      const btnDash = document.getElementById('tab-dashboard');
+      const btnLanc = document.getElementById('tab-lancamentos');
+
+      btnDash.className = isDash
+        ? 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer'
+        : 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer';
+      btnLanc.className = !isDash
+        ? 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer'
+        : 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer';
+
+      if (isDash) renderAll();
+      else {
+        initInlineFormDefaults();
+        renderLedgerTable();
+      }
+      lucide.createIcons();
+    }
+
+    function initFilterDefaults() {
+      const now = new Date();
+      document.getElementById('filterSpecificMonth').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      document.getElementById('filterStartDate').value = formatDateISO(new Date(now.getFullYear(), now.getMonth(), 1));
+      document.getElementById('filterEndDate').value = formatDateISO(now);
+    }
+
+    function onPeriodFilterChange() {
+      const mode = document.getElementById('filterPeriod').value;
+      document.getElementById('specificMonthBox').classList.toggle('hidden', mode !== 'specific_month');
+      document.getElementById('customRangeBox').classList.toggle('hidden', mode !== 'custom');
+      renderAll();
+    }
+
+    function getPeriodWindows() {
+      const periodType = document.getElementById('filterPeriod').value;
+      const compareMode = document.getElementById('filterCompareMode').value;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      let start, end, label = '', compareLabel = '';
+
+      if (periodType === 'current_month') {
+        start = new Date(today.getFullYear(), today.getMonth(), 1);
+        end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        label = formatMonthYearBR(today.getFullYear(), today.getMonth());
+      } else if (periodType === 'previous_month') {
+        const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        start = new Date(prev.getFullYear(), prev.getMonth(), 1);
+        end = new Date(prev.getFullYear(), prev.getMonth() + 1, 0);
+        label = formatMonthYearBR(prev.getFullYear(), prev.getMonth());
+      } else if (periodType === 'specific_month') {
+        const val = document.getElementById('filterSpecificMonth').value;
+        const [y, m] = val ? val.split('-').map(Number) : [today.getFullYear(), today.getMonth() + 1];
+        start = new Date(y, m - 1, 1);
+        end = new Date(y, m, 0);
+        label = formatMonthYearBR(y, m - 1);
+      } else if (periodType === 'last_7_days') {
+        end = new Date(today);
+        start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+        label = 'Últimos 7 dias';
+      } else if (periodType === 'last_30_days') {
+        end = new Date(today);
+        start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+        label = 'Últimos 30 dias';
+      } else if (periodType === 'current_year') {
+        start = new Date(today.getFullYear(), 0, 1);
+        end = new Date(today.getFullYear(), 11, 31);
+        label = `Ano ${today.getFullYear()}`;
+      } else {
+        const sVal = document.getElementById('filterStartDate').value;
+        const eVal = document.getElementById('filterEndDate').value;
+        start = sVal ? parseDateISO(sVal) : new Date(today.getFullYear(), today.getMonth(), 1);
+        end = eVal ? parseDateISO(eVal) : today;
+        if (start > end) { const t = start; start = end; end = t; }
+        label = `${formatDateBR(formatDateISO(start))} a ${formatDateBR(formatDateISO(end))}`;
+      }
+
+      let compStart = null, compEnd = null;
+      if (compareMode === 'previous_period') {
+        if (['current_month', 'previous_month', 'specific_month'].includes(periodType)) {
+          compStart = new Date(start.getFullYear(), start.getMonth() - 1, 1);
+          compEnd = new Date(start.getFullYear(), start.getMonth(), 0);
+          compareLabel = formatMonthYearBR(compStart.getFullYear(), compStart.getMonth());
+        } else if (periodType === 'current_year') {
+          compStart = new Date(start.getFullYear() - 1, 0, 1);
+          compEnd = new Date(start.getFullYear() - 1, 11, 31);
+          compareLabel = `Ano ${compStart.getFullYear()}`;
+        } else {
+          const dayDiff = Math.round((end - start) / 86400000) + 1;
+          compEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1);
+          compStart = new Date(compEnd.getFullYear(), compEnd.getMonth(), compEnd.getDate() - (dayDiff - 1));
+          compareLabel = `${dayDiff} dias anteriores`;
+        }
+      } else if (compareMode === 'same_period_last_year') {
+        compStart = new Date(start.getFullYear() - 1, start.getMonth(), start.getDate());
+        compEnd = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+        compareLabel = 'Mesmo período ano ant.';
+      }
+
+      return {
+        periodType, compareMode, start, end,
+        startISO: formatDateISO(start), endISO: formatDateISO(end),
+        compStart, compEnd,
+        compStartISO: compStart ? formatDateISO(compStart) : null,
+        compEndISO: compEnd ? formatDateISO(compEnd) : null,
+        label, compareLabel,
+        totalCalendarDays: Math.max(1, Math.round((end - start) / 86400000) + 1)
+      };
+    }
+
+    function filterRecordsByRange(s, e) {
+      if (!s || !e) return [];
+      return salesData.filter(r => r.date >= s && r.date <= e);
+    }
+
+    function renderAll() {
+      document.getElementById('emptyStateBox').classList.toggle('hidden', salesData.length > 0);
+      updateStatusBadge();
+
+      const win = getPeriodWindows();
+      const methodKey = document.getElementById('filterPaymentMethod').value;
+
+      document.getElementById('principalRangeText').textContent = `${formatDateBR(win.startISO)} até ${formatDateBR(win.endISO)}`;
+      const compRow = document.getElementById('comparativeRangeRow');
+      if (win.compareMode === 'none' || !win.compStartISO) {
+        compRow.classList.add('hidden');
+      } else {
+        compRow.classList.remove('hidden');
+        document.getElementById('comparativeRangeText').textContent = `${formatDateBR(win.compStartISO)} até ${formatDateBR(win.compEndISO)}`;
+      }
+
+      const currentRecords = filterRecordsByRange(win.startISO, win.endISO);
+      const compareRecords = win.compareMode !== 'none' ? filterRecordsByRange(win.compStartISO, win.compEndISO) : [];
+
+      renderKPIs(win, currentRecords, compareRecords, methodKey);
+      renderDailyChart(win, currentRecords, compareRecords, methodKey);
+      renderMonthlyChart(win, methodKey);
+      renderWeekdayChart(currentRecords, methodKey);
+      renderPaymentMethodsChart(win, currentRecords, compareRecords);
+      renderMethodsBreakdown(currentRecords, compareRecords, methodKey);
+      renderMonthlyComparisonTable(win, methodKey);
+      renderLedgerTable();
+      lucide.createIcons();
+    }
+
+    function renderKPIs(win, currentRecords, compareRecords, methodKey) {
+      const currentTotal = currentRecords.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+      const compareTotal = compareRecords.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+      const activeDays = currentRecords.filter(r => getRecordMethodValue(r, methodKey) > 0).length;
+      const dailyAvg = currentTotal / win.totalCalendarDays;
+
+      document.getElementById('kpiTotalRevenue').textContent = formatCurrency(currentTotal);
+      document.getElementById('kpiTotalSub').textContent = win.compareMode === 'none'
+        ? `Período: ${win.label}`
+        : `Anterior: ${formatCurrency(compareTotal)}`;
+
+      const deltaEl = document.getElementById('kpiDeltaPercent');
+      const badgeEl = document.getElementById('kpiDeltaBadge');
+      const labelEl = document.getElementById('kpiDeltaLabel');
+
+      if (win.compareMode === 'none') {
+        deltaEl.textContent = '—';
+        badgeEl.textContent = 'Sem base';
+        labelEl.textContent = 'Comparativo desativado';
+      } else {
+        const diffVal = currentTotal - compareTotal;
+        const pct = compareTotal > 0 ? ((currentTotal - compareTotal) / compareTotal) * 100 : (currentTotal > 0 ? 100 : 0);
+        deltaEl.textContent = formatPercent(pct, true);
+        labelEl.textContent = `Diferença: ${diffVal >= 0 ? '+' : ''}${formatCurrency(diffVal)}`;
+        badgeEl.textContent = pct > 0.05 ? 'Alta' : pct < -0.05 ? 'Queda' : 'Estável';
+        deltaEl.className = pct > 0.05
+          ? 'text-2xl font-bold text-emerald-600 tabular-nums'
+          : pct < -0.05
+          ? 'text-2xl font-bold text-rose-600 tabular-nums'
+          : 'text-2xl font-bold text-slate-700 tabular-nums';
+      }
+
+      document.getElementById('kpiDailyAvg').textContent = formatCurrency(dailyAvg);
+      document.getElementById('kpiDailyAvgSub').textContent = `${activeDays} dias com venda`;
+
+      const wdTotals = [0, 0, 0, 0, 0, 0, 0];
+      currentRecords.forEach(r => {
+        const dow = parseDateISO(r.date).getDay();
+        wdTotals[dow] += getRecordMethodValue(r, methodKey);
+      });
+
+      let bestDow = -1, bestTotal = 0;
+      for (let d = 0; d < 7; d++) {
+        if (wdTotals[d] > bestTotal) {
+          bestTotal = wdTotals[d];
+          bestDow = d;
+        }
+      }
+      const labelMap = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      document.getElementById('kpiBestWeekday').textContent = bestDow >= 0 && bestTotal > 0 ? labelMap[bestDow] : '—';
+      document.getElementById('kpiBestWeekdaySub').textContent = bestDow >= 0 && bestTotal > 0 ? `Total: ${formatCurrency(bestTotal)}` : 'Total: R$ 0,00';
+
+      const methodSums = PAYMENT_METHODS.map(pm => ({
+        ...pm,
+        sum: currentRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0)
+      })).sort((a, b) => b.sum - a.sum);
+      const grossAll = methodSums.reduce((acc, m) => acc + m.sum, 0);
+
+      if (grossAll > 0 && methodSums[0].sum > 0) {
+        document.getElementById('kpiTopMethod').textContent = methodSums[0].label.replace('Cartão ', '');
+        document.getElementById('kpiTopMethodSub').textContent = `${((methodSums[0].sum / grossAll) * 100).toFixed(0)}% do faturamento`;
+      } else {
+        document.getElementById('kpiTopMethod').textContent = '—';
+        document.getElementById('kpiTopMethodSub').textContent = '0% do faturamento';
+      }
+    }
+
+    function setDailyChartMode(m) {
+      dailyChartMode = m;
+      document.getElementById('btnDailyModeDay').className = m === 'day' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('btnDailyModeAccum').className = m === 'accum' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderAll();
+    }
+
+    function setWeekdayChartMode(m) {
+      weekdayChartMode = m;
+      document.getElementById('btnWeekdayModeTotal').className = m === 'total' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('btnWeekdayModeAvg').className = m === 'avg' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderAll();
+    }
+
+    function setMethodChartMode(m) {
+      methodChartMode = m;
+      document.getElementById('btnMethodModeCompare').className = m === 'compare' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('btnMethodModeShare').className = m === 'share' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderAll();
+    }
+
+    function renderDailyChart(win, currentRecords, compareRecords, methodKey) {
+      const ctx = document.getElementById('chartDailyComparison').getContext('2d');
+      const isMonthlyLike = ['current_month', 'previous_month', 'specific_month'].includes(win.periodType);
+      let labels = [], currSeries = [], compSeries = [];
+
+      if (isMonthlyLike) {
+        const daysInMonth = new Date(win.start.getFullYear(), win.start.getMonth() + 1, 0).getDate();
+        const compDays = win.compStart ? new Date(win.compStart.getFullYear(), win.compStart.getMonth() + 1, 0).getDate() : 31;
+        const maxDays = Math.max(daysInMonth, compDays);
+        const currMap = {}, compMap = {};
+        currentRecords.forEach(r => { const d = parseDateISO(r.date).getDate(); currMap[d] = (currMap[d] || 0) + getRecordMethodValue(r, methodKey); });
+        compareRecords.forEach(r => { const d = parseDateISO(r.date).getDate(); compMap[d] = (compMap[d] || 0) + getRecordMethodValue(r, methodKey); });
+
+        for (let d = 1; d <= maxDays; d++) {
+          labels.push(`Dia ${d}`);
+          currSeries.push(d <= daysInMonth ? (currMap[d] || 0) : null);
+          compSeries.push(win.compareMode !== 'none' && d <= compDays ? (compMap[d] || 0) : null);
+        }
+      } else {
+        const totalDays = Math.min(366, win.totalCalendarDays);
+        const currMap = {}, compMap = {};
+        currentRecords.forEach(r => { const idx = Math.round((parseDateISO(r.date) - win.start) / 86400000); currMap[idx] = (currMap[idx] || 0) + getRecordMethodValue(r, methodKey); });
+        if (win.compStart) compareRecords.forEach(r => { const idx = Math.round((parseDateISO(r.date) - win.compStart) / 86400000); compMap[idx] = (compMap[idx] || 0) + getRecordMethodValue(r, methodKey); });
+        for (let i = 0; i < totalDays; i++) {
+          const dt = new Date(win.start.getFullYear(), win.start.getMonth(), win.start.getDate() + i);
+          labels.push(dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+          currSeries.push(currMap[i] || 0);
+          if (win.compareMode !== 'none') compSeries.push(compMap[i] || 0);
+        }
+      }
+
+      if (dailyChartMode === 'accum') {
+        let rc = 0; currSeries = currSeries.map(v => v === null ? null : (rc += v));
+        if (win.compareMode !== 'none') { let rp = 0; compSeries = compSeries.map(v => v === null ? null : (rp += v)); }
+      }
+
+      const datasets = [{
+        label: win.label, data: currSeries, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.1)',
+        borderWidth: 2.5, pointRadius: 2.5, fill: true, tension: 0.25
+      }];
+      if (win.compareMode !== 'none') {
+        datasets.push({
+          label: win.compareLabel || 'Comparativo', data: compSeries, borderColor: '#94a3b8',
+          borderWidth: 2, borderDash: [5, 5], pointRadius: 0, fill: false, tension: 0.25
+        });
+      }
+
+      if (charts.daily) charts.daily.destroy();
+      charts.daily = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}` } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => formatCompactBRL(v) } } }
+        }
+      });
+    }
+
+    function renderMonthlyChart(win, methodKey) {
+      const ctx = document.getElementById('chartMonthlyComparison').getContext('2d');
+      const focusYear = win.start.getFullYear(), prevYear = focusYear - 1;
+      const currTotals = Array(12).fill(0), prevTotals = Array(12).fill(0);
+
+      salesData.forEach(r => {
+        const dt = parseDateISO(r.date), y = dt.getFullYear(), m = dt.getMonth();
+        const val = getRecordMethodValue(r, methodKey);
+        if (y === focusYear) currTotals[m] += val;
+        if (y === prevYear) prevTotals[m] += val;
+      });
+
+      let bestIdx = -1, bestVal = 0;
+      currTotals.forEach((v, i) => { if (v > bestVal) { bestVal = v; bestIdx = i; } });
+      document.getElementById('monthlyHighlightBadge').textContent = bestIdx >= 0 && bestVal > 0
+        ? `Melhor mês (${focusYear}): ${MONTH_NAMES_SHORT[bestIdx]} (${formatCompactBRL(bestVal)})`
+        : `Sem vendas em ${focusYear}`;
+
+      const datasets = [{ label: `${focusYear}`, data: currTotals, backgroundColor: '#4f46e5', borderRadius: 6 }];
+      if (win.compareMode !== 'none') datasets.push({ label: `${prevYear}`, data: prevTotals, backgroundColor: '#cbd5e1', borderRadius: 6 });
+
+      if (charts.monthly) charts.monthly.destroy();
+      charts.monthly = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: MONTH_NAMES_SHORT, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}` } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => formatCompactBRL(v) } } }
+        }
+      });
+    }
+
+    function renderWeekdayChart(currentRecords, methodKey) {
+      const ctx = document.getElementById('chartWeekdayPerformance').getContext('2d');
+      const sums = [0, 0, 0, 0, 0, 0, 0], counts = [0, 0, 0, 0, 0, 0, 0];
+      currentRecords.forEach(r => { const dow = parseDateISO(r.date).getDay(); sums[dow] += getRecordMethodValue(r, methodKey); counts[dow] += 1; });
+      const values = WEEKDAY_NAMES_SHORT.map((_, i) => weekdayChartMode === 'total' ? sums[i] : (counts[i] > 0 ? sums[i] / counts[i] : 0));
+      const maxVal = Math.max(...values);
+
+      if (charts.weekday) charts.weekday.destroy();
+      charts.weekday = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: WEEKDAY_NAMES_SHORT,
+          datasets: [{ data: values, backgroundColor: values.map(v => v > 0 && v === maxVal ? '#10b981' : '#6366f1'), borderRadius: 8 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatCurrency(c.parsed.y) } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => formatCompactBRL(v) } } }
+        }
+      });
+    }
+
+    function renderPaymentMethodsChart(win, currentRecords, compareRecords) {
+      const ctx = document.getElementById('chartPaymentMethods').getContext('2d');
+      const labels = PAYMENT_METHODS.map(m => m.label);
+      const currVals = PAYMENT_METHODS.map(m => currentRecords.reduce((acc, r) => acc + (Number(r[m.key]) || 0), 0));
+
+      if (charts.methods) charts.methods.destroy();
+      if (methodChartMode === 'share') {
+        const total = currVals.reduce((a, b) => a + b, 0);
+        charts.methods = new Chart(ctx, {
+          type: 'doughnut',
+          data: { labels, datasets: [{ data: currVals, backgroundColor: PAYMENT_METHODS.map(m => m.color), borderColor: '#fff', borderWidth: 2 }] },
+          options: {
+            responsive: true, maintainAspectRatio: false, cutout: '58%',
+            plugins: {
+              legend: { position: 'right' },
+              tooltip: { callbacks: { label: c => `${c.label}: ${formatCurrency(c.parsed)} (${total > 0 ? ((c.parsed / total) * 100).toFixed(1).replace('.', ',') : '0,0'}%)` } }
+            }
+          }
+        });
+      } else {
+        const compVals = PAYMENT_METHODS.map(m => compareRecords.reduce((acc, r) => acc + (Number(r[m.key]) || 0), 0));
+        const datasets = [{ label: win.label, data: currVals, backgroundColor: '#4f46e5', borderRadius: 6 }];
+        if (win.compareMode !== 'none') datasets.push({ label: win.compareLabel || 'Comparativo', data: compVals, backgroundColor: '#cbd5e1', borderRadius: 6 });
+
+        charts.methods = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}` } } },
+            scales: { y: { beginAtZero: true, ticks: { callback: v => formatCompactBRL(v) } } }
+          }
+        });
+      }
+    }
+
+    function renderMethodsBreakdown(currentRecords, compareRecords, selectedMethod) {
+      const allCurrentTotal = currentRecords.reduce((acc, r) => acc + getRecordTotal(r), 0);
+      document.getElementById('methodsTotalBadge').textContent = `Total Bruto: ${formatCurrency(allCurrentTotal)}`;
+
+      const rows = PAYMENT_METHODS.map(pm => {
+        const curr = currentRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0);
+        const comp = compareRecords.reduce((acc, r) => acc + (Number(r[pm.key]) || 0), 0);
+        const diff = curr - comp;
+        const pctChange = comp > 0 ? ((curr - comp) / comp) * 100 : (curr > 0 ? 100 : 0);
+        const share = allCurrentTotal > 0 ? (curr / allCurrentTotal) * 100 : 0;
+        const active = currentRecords.filter(r => (Number(r[pm.key]) || 0) > 0).length;
+        return { ...pm, curr, comp, diff, pctChange, share, avg: active > 0 ? curr / active : 0 };
+      });
+
+      document.getElementById('methodMiniCards').innerHTML = rows.map(item => `
+        <div onclick="selectMethodFromCard('${item.key}')" class="rounded-xl border p-3.5 cursor-pointer transition ${selectedMethod === item.key ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200/80 bg-slate-50/40 hover:bg-white'}">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${item.color}"></span>${item.label}
+            </span>
+            <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 tabular-nums">${formatPercent(item.pctChange, true)}</span>
+          </div>
+          <div class="text-base font-bold text-slate-900 tabular-nums">${formatCurrency(item.curr)}</div>
+          <div class="mt-1 flex justify-between text-[11px] text-slate-500 tabular-nums">
+            <span>${item.share.toFixed(1).replace('.', ',')}%</span>
+            <span>Média: ${formatCompactBRL(item.avg)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('methodsBreakdownTableBody').innerHTML = rows.map(item => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-medium text-slate-800 flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${item.color}"></span>${item.label}</td>
+          <td class="px-4 py-3 text-right font-semibold text-slate-900">${formatCurrency(item.curr)}</td>
+          <td class="px-4 py-3 text-right text-slate-500">${formatCurrency(item.comp)}</td>
+          <td class="px-4 py-3 text-right ${item.diff > 0 ? 'text-emerald-600 font-semibold' : item.diff < 0 ? 'text-rose-600 font-semibold' : 'text-slate-500'}">${item.diff > 0 ? '+' : ''}${formatCurrency(item.diff)}</td>
+          <td class="px-4 py-3 text-right">${formatPercent(item.pctChange, true)}</td>
+          <td class="px-4 py-3 text-right">${item.share.toFixed(1).replace('.', ',')}%</td>
+          <td class="px-4 py-3 text-right">${formatCurrency(item.avg)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function selectMethodFromCard(k) {
+      const s = document.getElementById('filterPaymentMethod');
+      s.value = s.value === k ? 'all' : k;
+      renderAll();
+    }
+
+    function renderMonthlyComparisonTable(win, methodKey) {
+      const focusYear = win.start.getFullYear();
+      document.getElementById('monthlyTableSubtitle').textContent = `Consolidação de ${focusYear} mês a mês`;
+      let html = '';
+      for (let m = 0; m < 12; m++) {
+        const mPref = `${focusYear}-${String(m + 1).padStart(2, '0')}`;
+        const prevDt = new Date(focusYear, m - 1, 1);
+        const prevPref = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}`;
+        const lyPref = `${focusYear - 1}-${String(m + 1).padStart(2, '0')}`;
+
+        const mRecs = salesData.filter(r => r.date.startsWith(mPref));
+        const pRecs = salesData.filter(r => r.date.startsWith(prevPref));
+        const lRecs = salesData.filter(r => r.date.startsWith(lyPref));
+
+        const total = mRecs.reduce((a, r) => a + getRecordMethodValue(r, methodKey), 0);
+        const prevTotal = pRecs.reduce((a, r) => a + getRecordMethodValue(r, methodKey), 0);
+        const lyTotal = lRecs.reduce((a, r) => a + getRecordMethodValue(r, methodKey), 0);
+        const active = mRecs.filter(r => getRecordMethodValue(r, methodKey) > 0).length;
+        const avgDaily = total / new Date(focusYear, m + 1, 0).getDate();
+
+        const vsPrev = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null;
+        const vsLy = lyTotal > 0 ? ((total - lyTotal) / lyTotal) * 100 : null;
+
+        const topM = PAYMENT_METHODS.map(pm => ({
+          label: pm.label.replace('Cartão ', ''),
+          val: mRecs.reduce((a, r) => a + (Number(r[pm.key]) || 0), 0)
+        })).sort((a, b) => b.val - a.val)[0];
+
+        html += `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-medium text-slate-800">${MONTH_NAMES_FULL[m]} / ${focusYear}</td>
+            <td class="px-4 py-2.5 text-right font-semibold text-slate-900">${formatCurrency(total)}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${active}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${formatCurrency(avgDaily)}</td>
+            <td class="px-4 py-2.5 text-right">${vsPrev === null ? '—' : formatPercent(vsPrev, true)}</td>
+            <td class="px-4 py-2.5 text-right">${vsLy === null ? '—' : formatPercent(vsLy, true)}</td>
+            <td class="px-4 py-2.5 text-left"><span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">${topM && topM.val > 0 ? topM.label : '—'}</span></td>
+          </tr>
+        `;
+      }
+      document.getElementById('monthlyComparisonTableBody').innerHTML = html;
+    }
+
+    function initInlineFormDefaults() {
+      if (!document.getElementById('inlineEditId').value) {
+        document.getElementById('inlineDate').value = formatDateISO(new Date());
+        checkExistingDate('inline');
+      }
+      updateTotalPreview('inline');
+    }
+
+    function openEntryModal(recordId = null) {
+      const modal = document.getElementById('entryModal');
+      if (recordId) {
+        const rec = salesData.find(r => r.id === recordId);
+        if (rec) {
+          document.getElementById('modalTitle').textContent = `Editar Venda — ${formatDateBR(rec.date)}`;
+          document.getElementById('modalEditId').value = rec.id;
+          document.getElementById('modalDate').value = rec.date;
+          document.getElementById('modalNotes').value = rec.notes || '';
+          document.getElementById('modalDinheiro').value = Number(rec.dinheiro || 0).toFixed(2);
+          document.getElementById('modalDebito').value = Number(rec.debito || 0).toFixed(2);
+          document.getElementById('modalCredito').value = Number(rec.credito || 0).toFixed(2);
+          document.getElementById('modalParcelado').value = Number(rec.parcelado || 0).toFixed(2);
+          document.getElementById('modalPix').value = Number(rec.pix || 0).toFixed(2);
+          document.getElementById('modalExistingHint').classList.add('hidden');
+        }
+      } else {
+        document.getElementById('modalTitle').textContent = 'Lançamento Rápido';
+        document.getElementById('modalEditId').value = '';
+        document.getElementById('modalDate').value = formatDateISO(new Date());
+        document.getElementById('modalNotes').value = '';
+        ['Dinheiro', 'Debito', 'Credito', 'Parcelado', 'Pix'].forEach(f => document.getElementById('modal' + f).value = '0.00');
+        checkExistingDate('modal');
+      }
+      updateTotalPreview('modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeEntryModal() {
+      document.getElementById('entryModal').classList.add('hidden');
+      document.getElementById('entryModal').classList.remove('flex');
+    }
+
+    function checkExistingDate(prefix) {
+      const dateVal = document.getElementById(`${prefix}Date`).value;
+      const editId = document.getElementById(`${prefix}EditId`).value;
+      const existing = dateVal ? salesData.find(r => r.date === dateVal && r.id !== editId) : null;
+      document.getElementById(`${prefix}ExistingHint`).classList.toggle('hidden', !existing);
+    }
+
+    function updateTotalPreview(prefix) {
+      const sum = ['Dinheiro', 'Debito', 'Credito', 'Parcelado', 'Pix']
+        .reduce((acc, f) => acc + (parseFloat(document.getElementById(`${prefix}${f}`).value) || 0), 0);
+      document.getElementById(`${prefix}TotalPreview`).textContent = formatCurrency(sum);
+    }
+
+    function handleFormSubmit(event, prefix) {
+      event.preventDefault();
+      const dateVal = document.getElementById(`${prefix}Date`).value;
+      if (!dateVal) return;
+
+      const editId = document.getElementById(`${prefix}EditId`).value;
+      const newRecord = {
+        id: editId || `${dateVal}-${Date.now()}`,
+        date: dateVal,
+        dinheiro: Math.round(Math.max(0, parseFloat(document.getElementById(`${prefix}Dinheiro`).value) || 0) * 100) / 100,
+        debito: Math.round(Math.max(0, parseFloat(document.getElementById(`${prefix}Debito`).value) || 0) * 100) / 100,
+        credito: Math.round(Math.max(0, parseFloat(document.getElementById(`${prefix}Credito`).value) || 0) * 100) / 100,
+        parcelado: Math.round(Math.max(0, parseFloat(document.getElementById(`${prefix}Parcelado`).value) || 0) * 100) / 100,
+        pix: Math.round(Math.max(0, parseFloat(document.getElementById(`${prefix}Pix`).value) || 0) * 100) / 100,
+        notes: document.getElementById(`${prefix}Notes`).value.trim()
+      };
+
+      const idxId = editId ? salesData.findIndex(r => r.id === editId) : -1;
+      const idxDate = salesData.findIndex(r => r.date === dateVal);
+
+      if (idxId >= 0) salesData[idxId] = newRecord;
+      else if (idxDate >= 0) salesData[idxDate] = newRecord;
+      else salesData.push(newRecord);
+
+      salesData.sort((a, b) => b.date.localeCompare(a.date));
+      saveData();
+
+      if (prefix === 'modal') closeEntryModal();
+      else cancelInlineEdit();
+
+      renderAll();
+      showToast(`Venda de ${formatDateBR(dateVal)} salva (${formatCurrency(getRecordTotal(newRecord))})!`, 'success');
+    }
+
+    function startInlineEdit(recordId) {
+      const rec = salesData.find(r => r.id === recordId);
+      if (!rec) return;
+      switchTab('lancamentos');
+      document.getElementById('inlineFormTitle').textContent = `Editando Venda (${formatDateBR(rec.date)})`;
+      document.getElementById('inlineSubmitLabel').textContent = 'Atualizar Venda';
+      document.getElementById('inlineCancelEditBtn').classList.remove('hidden');
+      document.getElementById('inlineEditId').value = rec.id;
+      document.getElementById('inlineDate').value = rec.date;
+      document.getElementById('inlineNotes').value = rec.notes || '';
+      document.getElementById('inlineDinheiro').value = Number(rec.dinheiro || 0).toFixed(2);
+      document.getElementById('inlineDebito').value = Number(rec.debito || 0).toFixed(2);
+      document.getElementById('inlineCredito').value = Number(rec.credito || 0).toFixed(2);
+      document.getElementById('inlineParcelado').value = Number(rec.parcelado || 0).toFixed(2);
+      document.getElementById('inlinePix').value = Number(rec.pix || 0).toFixed(2);
+      updateTotalPreview('inline');
+    }
+
+    function cancelInlineEdit() {
+      document.getElementById('inlineFormTitle').textContent = 'Lançar Vendas do Dia';
+      document.getElementById('inlineSubmitLabel').textContent = 'Salvar Lançamento';
+      document.getElementById('inlineCancelEditBtn').classList.add('hidden');
+      document.getElementById('inlineEditId').value = '';
+      document.getElementById('inlineDate').value = formatDateISO(new Date());
+      document.getElementById('inlineNotes').value = '';
+      ['Dinheiro', 'Debito', 'Credito', 'Parcelado', 'Pix'].forEach(f => document.getElementById('inline' + f).value = '0.00');
+      checkExistingDate('inline');
+      updateTotalPreview('inline');
+    }
+
+    function deleteSaleRecord(recordId) {
+      const rec = salesData.find(r => r.id === recordId);
+      if (!rec || !confirm(`Excluir lançamento de ${formatDateBR(rec.date)}?`)) return;
+      salesData = salesData.filter(r => r.id !== recordId);
+      saveData();
+      renderAll();
+      showToast('Lançamento excluído.', 'info');
+    }
+
+    function renderLedgerTable() {
+      const search = (document.getElementById('ledgerSearchInput').value || '').trim().toLowerCase();
+      const monthFilter = document.getElementById('ledgerMonthFilter').value;
+      const filtered = salesData.filter(r => {
+        if (monthFilter && !r.date.startsWith(monthFilter)) return false;
+        if (search && !r.date.includes(search) && !formatDateBR(r.date).includes(search) && !(r.notes || '').toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      const sumFiltered = filtered.reduce((a, r) => a + getRecordTotal(r), 0);
+      document.getElementById('ledgerCountLabel').textContent = `${filtered.length} ${filtered.length === 1 ? 'registro encontrado' : 'registros encontrados'} • Soma: ${formatCurrency(sumFiltered)}`;
+
+      const tbody = document.getElementById('ledgerTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">Nenhum lançamento registrado ainda.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <div class="font-semibold text-slate-800">${formatDateBR(r.date)}</div>
+            <div class="text-[11px] text-slate-400">${WEEKDAY_NAMES_SHORT[parseDateISO(r.date).getDay()]}${r.notes ? ' • ' + r.notes : ''}</div>
+          </td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.dinheiro)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.debito)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.credito)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.parcelado)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.pix)}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">${formatCurrency(getRecordTotal(r))}</td>
+          <td class="px-3 py-2.5 text-center whitespace-nowrap">
+            <button type="button" onclick="startInlineEdit('${r.id}')" class="p-1.5 text-slate-500 hover:text-indigo-600 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button type="button" onclick="deleteSaleRecord('${r.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function exportToExcel() {
+      if (!salesData.length) return showToast('Nenhum lançamento para exportar.', 'info');
+      const wb = XLSX.utils.book_new();
+      const rows = [...salesData].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({
+        'Data': formatDateBR(r.date),
+        'Dinheiro (R$)': Number(r.dinheiro || 0),
+        'Débito (R$)': Number(r.debito || 0),
+        'Crédito (R$)': Number(r.credito || 0),
+        'Parcelado (R$)': Number(r.parcelado || 0),
+        'Pix (R$)': Number(r.pix || 0),
+        'Total Bruto (R$)': Number(getRecordTotal(r).toFixed(2)),
+        'Observação': r.notes || ''
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Vendas');
+      XLSX.writeFile(wb, `vendas_loja_${formatDateISO(new Date())}.xlsx`);
+    }
+
+    function exportToCSV() {
+      if (!salesData.length) return showToast('Nenhum lançamento para exportar.', 'info');
+      const lines = ['Data;Dinheiro;Debito;Credito;Parcelado;Pix;Total_Bruto;Observacao'];
+      [...salesData].sort((a, b) => a.date.localeCompare(b.date)).forEach(r => {
+        lines.push([
+          formatDateBR(r.date),
+          Number(r.dinheiro || 0).toFixed(2).replace('.', ','),
+          Number(r.debito || 0).toFixed(2).replace('.', ','),
+          Number(r.credito || 0).toFixed(2).replace('.', ','),
+          Number(r.parcelado || 0).toFixed(2).replace('.', ','),
+          Number(r.pix || 0).toFixed(2).replace('.', ','),
+          getRecordTotal(r).toFixed(2).replace('.', ','),
+          `"${(r.notes || '').replace(/"/g, '""')}"`
+        ].join(';'));
+      });
+      const blob = new Blob(['﻿' + lines.join('\\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `vendas_loja_${formatDateISO(new Date())}.csv`;
+      a.click();
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(salesData, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup_vendas_${formatDateISO(new Date())}.json`;
+      a.click();
+      showToast('Arquivo de backup baixado!', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed)) {
+            salesData = parsed.sort((a, b) => b.date.localeCompare(a.date));
+            saveData();
+            renderAll();
+            showToast(`${salesData.length} registros restaurados com sucesso!`, 'success');
+          }
+        } catch (err) {
+          alert('Arquivo inválido.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : 'bg-indigo-400'}"></span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+
+    // =========================================================================
+    // SEGURANÇA DE ACESSO (PIN PADRÃO + BIOMETRIA WEBAUTHN / PASSKEY)
+    // =========================================================================
+    const SECURITY_CONFIG_KEY = 'dashvendas_security_v1';
+    let isAppUnlocked = true;
+
+    function getSecurityConfig() {
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { enabled: false, pinHash: '', bioCredentialId: '' };
+    }
+
+    function saveSecurityConfigObj(cfg) {
+      try {
+        localStorage.setItem(SECURITY_CONFIG_KEY, JSON.stringify(cfg));
+      } catch (e) {}
+    }
+
+    async function hashPinValue(pin) {
+      const enc = new TextEncoder().encode(pin);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function isBiometricsSupported() {
+      return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get && navigator.credentials.create);
+    }
+
+    function applyLockState() {
+      const cfg = getSecurityConfig();
+      const screen = document.getElementById('securityLockScreen');
+      if (!screen) return;
+
+      const hasProtection = !!(cfg.enabled && (cfg.pinHash || cfg.bioCredentialId));
+      if (!hasProtection || isAppUnlocked) {
+        screen.classList.add('hidden');
+        screen.classList.remove('flex');
+        return;
+      }
+
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+      document.getElementById('pinUnlockForm').classList.toggle('hidden', !cfg.pinHash);
+      document.getElementById('biometricAuthBox').classList.toggle('hidden', !(isBiometricsSupported() && cfg.bioCredentialId));
+      document.getElementById('lockErrorMsg').classList.add('hidden');
+      document.getElementById('unlockPinInput').value = '';
+      lucide.createIcons();
+    }
+
+    function initSecurityGuard() {
+      const cfg = getSecurityConfig();
+      const hasProtection = !!(cfg.enabled && (cfg.pinHash || cfg.bioCredentialId));
+      isAppUnlocked = !hasProtection;
+      applyLockState();
+      if (!isAppUnlocked && isBiometricsSupported() && cfg.bioCredentialId) {
+        authenticateWithBiometrics(true);
+      }
+    }
+
+    function lockAppNow() {
+      const cfg = getSecurityConfig();
+      if (!cfg.pinHash && !cfg.bioCredentialId) {
+        showToast('Configure um PIN ou biometria antes de bloquear.', 'info');
+        return;
+      }
+      cfg.enabled = true;
+      saveSecurityConfigObj(cfg);
+      isAppUnlocked = false;
+      closeSecurityModal();
+      applyLockState();
+    }
+
+    async function handlePinUnlock(event) {
+      event.preventDefault();
+      const cfg = getSecurityConfig();
+      const typed = document.getElementById('unlockPinInput').value.trim();
+      const typedHash = await hashPinValue(typed);
+      if (cfg.pinHash && typedHash === cfg.pinHash) {
+        isAppUnlocked = true;
+        applyLockState();
+        showToast('Acesso liberado!', 'success');
+      } else {
+        document.getElementById('lockErrorMsg').classList.remove('hidden');
+      }
+    }
+
+    async function authenticateWithBiometrics(silent = false) {
+      const cfg = getSecurityConfig();
+      if (!isBiometricsSupported() || !cfg.bioCredentialId) return;
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{
+              id: base64ToBytes(cfg.bioCredentialId),
+              type: 'public-key'
+            }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        if (assertion) {
+          isAppUnlocked = true;
+          applyLockState();
+          showToast('Desbloqueado por biometria!', 'success');
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast('Biometria cancelada ou não reconhecida. Use o PIN.', 'info');
+        }
+      }
+    }
+
+    async function registerBiometricCredential() {
+      if (!isBiometricsSupported()) {
+        showToast('Este navegador/aparelho não suporta biometria WebAuthn.', 'info');
+        return;
+      }
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'VendasPro Analytics' },
+            user: {
+              id: userId,
+              name: 'gestor@vendaspro.local',
+              displayName: 'Gestor Autorizado'
+            },
+            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required'
+            },
+            timeout: 60000
+          }
+        });
+        if (cred && cred.rawId) {
+          const cfg = getSecurityConfig();
+          cfg.bioCredentialId = bytesToBase64(new Uint8Array(cred.rawId));
+          cfg.enabled = true;
+          saveSecurityConfigObj(cfg);
+          refreshSecurityModalUI();
+          showToast('Biometria cadastrada neste aparelho!', 'success');
+        }
+      } catch (err) {
+        console.error('Erro ao cadastrar biometria:', err);
+        showToast('Não foi possível cadastrar a biometria neste dispositivo.', 'info');
+      }
+    }
+
+    function clearBiometricCredential() {
+      const cfg = getSecurityConfig();
+      cfg.bioCredentialId = '';
+      if (!cfg.pinHash) cfg.enabled = false;
+      saveSecurityConfigObj(cfg);
+      refreshSecurityModalUI();
+      showToast('Biometria removida deste aparelho.', 'info');
+    }
+
+    function refreshSecurityModalUI() {
+      const cfg = getSecurityConfig();
+      document.getElementById('secRequireLock').checked = !!cfg.enabled;
+      document.getElementById('secPinInput').value = '';
+      const statusEl = document.getElementById('secBioStatusText');
+      const clearBtn = document.getElementById('secClearBioBtn');
+      const regBtn = document.getElementById('secRegisterBioBtn');
+
+      if (!isBiometricsSupported()) {
+        statusEl.textContent = 'Biometria não disponível neste navegador.';
+        regBtn.disabled = true;
+        regBtn.classList.add('opacity-50');
+        clearBtn.classList.add('hidden');
+      } else if (cfg.bioCredentialId) {
+        statusEl.textContent = 'Ativa neste aparelho (Digital / Face / Chave).';
+        regBtn.textContent = 'Atualizar';
+        clearBtn.classList.remove('hidden');
+      } else {
+        statusEl.textContent = 'Não cadastrada neste aparelho.';
+        regBtn.textContent = 'Cadastrar';
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function openSecurityModal() {
+      refreshSecurityModalUI();
+      const modal = document.getElementById('securitySettingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSecurityModal() {
+      const modal = document.getElementById('securitySettingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveSecuritySettings() {
+      const cfg = getSecurityConfig();
+      const rawPin = document.getElementById('secPinInput').value.trim();
+      const wantEnabled = document.getElementById('secRequireLock').checked;
+
+      if (rawPin) {
+        if (rawPin.length < 4) {
+          showToast('Use um PIN com pelo menos 4 caracteres.', 'info');
+          return;
+        }
+        cfg.pinHash = await hashPinValue(rawPin);
+      } else if (!wantEnabled && !cfg.bioCredentialId) {
+        cfg.pinHash = '';
+      }
+
+      cfg.enabled = wantEnabled && !!(cfg.pinHash || cfg.bioCredentialId);
+      saveSecurityConfigObj(cfg);
+      closeSecurityModal();
+      showToast('Configurações de segurança salvas!', 'success');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadInitialData();
+      initFilterDefaults();
+      renderAll();
+      initFirebaseIfConfigured();
+      initSecurityGuard();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
