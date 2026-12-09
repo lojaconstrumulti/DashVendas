@@ -1,1 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão &amp; Inteligência de Vendas | Dashboard Comercial</title>
 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) para exportação real de planilha Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Firebase SDK (compatível para configuração simples via objeto FIREBASE_CONFIG) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-break-inside-avoid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- CABEÇALHO ESCURO VENDASPRO ANALYTICS -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-lg sm:text-xl font-bold tracking-tight text-white">VendasPro Analytics</span>
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+                <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="syncStatusText">Modo Local (0 dias salvos)</span>
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Gestão &amp; Inteligência de Vendas • Dashboard Analítico</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openEntryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>+ Lançar</span>
+          </button>
+          <button type="button" onclick="exportBackupJSON()" title="Baixar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Backup</span>
+          </button>
+          <button type="button" onclick="document.getElementById('importJsonInput').click()" title="Restaurar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Restaurar</span>
+          </button>
+          <button type="button" onclick="openSecurityModal()" title="Configurar segurança (Biometria / PIN)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <i data-lucide="shield" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Segurança</span>
+          </button>
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+        </div>
+      </div>
+
+      <!-- NAVEGAÇÃO EM ABAS -->
+      <nav class="grid grid-cols-3 gap-2">
+        <button id="tab-dashboard" type="button" onclick="switchTab('dashboard')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button id="tab-lancamentos" type="button" onclick="switchTab('lancamentos')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <i data-lucide="list-plus" class="w-4 h-4"></i>
+          <span>Lançar &amp; Histórico</span>
+        </button>
+        <button id="tab-conciliacao" type="button" onclick="switchTab('conciliacao')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <i data-lucide="landmark" class="w-4 h-4"></i>
+          <span>Conciliação &amp; Taxas</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- BANNER DE BASE VAZIA (SEM DADOS FICTÍCIOS AUTOMÁTICOS) -->
+    <div id="emptyStateBox" class="hidden bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-sm no-print">
+      <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-2.5">
+        <i data-lucide="plus-circle" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-base sm:text-lg font-bold text-slate-900">Nenhuma venda registrada ainda</h2>
+      <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1">
+        Comece lançando o fechamento bruto do dia. Seus lançamentos ficam salvos automaticamente.
+      </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onclick="openEntryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Lançar Primeira Venda</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ABA 1: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- BLOCO DE PERÍODO, COMPARATIVO, MODALIDADE E RELATÓRIOS -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 no-print">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div>
+            <label for="filterPeriod" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Período Principal</label>
+            <select id="filterPeriod" onchange="onPeriodFilterChange()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="current_month">Mês Atual</option>
+              <option value="previous_month">Mês Anterior</option>
+              <option value="specific_day">Escolher Dia...</option>
+              <option value="specific_month">Escolher Mês / Ano...</option>
+              <option value="last_7_days">Últimos 7 Dias</option>
+              <option value="last_30_days">Últimos 30 Dias</option>
+              <option value="current_year">Ano Atual Completo</option>
+              <option value="custom">Intervalo Personalizado</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterCompareMode" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Comparar Desempenho Com</label>
+            <select id="filterCompareMode" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="previous_period">Período Anterior Equivalente</option>
+              <option value="same_period_last_year">Mesmo Período (Ano Passado)</option>
+              <option value="none">Sem Comparação</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterPaymentMethod" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Modalidade de Venda</label>
+            <select id="filterPaymentMethod" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-500 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none">
+              <option value="all">Todas as Modalidades</option>
+              <option value="dinheiro">💵 Dinheiro</option>
+              <option value="debito">💳 Cartão de Débito</option>
+              <option value="credito">💳 Cartão de Crédito</option>
+              <option value="parcelado">🗓️ Crédito Parcelado</option>
+              <option value="pix">⚡ Pix</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Relatórios</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="exportToExcel()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Excel</span>
+              </button>
+              <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span>CSV</span>
+              </button>
+              <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CAMPOS EXTRAS QUANDO ESCOLHER MÊS OU INTERVALO -->
+        <div id="specificDayBox" class="hidden pt-2 border-t border-slate-100 max-w-xs">
+          <label for="filterSpecificDay" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Dia de Consulta</label>
+          <input type="date" id="filterSpecificDay" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+        </div>
+
+        <div id="specificMonthBox" class="hidden pt-2 border-t border-slate-100 max-w-xs">
+          <label for="filterSpecificMonth" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Mês de Referência</label>
+          <input type="month" id="filterSpecificMonth" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+        </div>
+
+        <div id="customRangeBox" class="hidden pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+          <div>
+            <label for="filterStartDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Data Inicial</label>
+            <input type="date" id="filterStartDate" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+          </div>
+          <div>
+            <label for="filterEndDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Data Final</label>
+            <input type="date" id="filterEndDate" onchange="renderAll()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none" />
+          </div>
+        </div>
+
+        <!-- RODAPÉ DE DATAS DO PERÍODO PRINCIPAL E COMPARATIVO -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block"></span>
+            <span>Principal: <strong id="principalRangeText" class="text-slate-800">—</strong></span>
+          </div>
+          <div id="comparativeRangeRow" class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+            <span>Comparativo: <strong id="comparativeRangeText" class="text-slate-700">—</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Faturamento Bruto</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTotalRevenue" class="text-2xl font-bold text-slate-900 tabular-nums">R$ 0,00</div>
+          <div id="kpiTotalSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">Anterior: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Crescimento vs Ant.</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="kpiDeltaPercent" class="text-2xl font-bold text-slate-900 tabular-nums">0,0%</span>
+            <span id="kpiDeltaBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">—</span>
+          </div>
+          <div id="kpiDeltaLabel" class="mt-1.5 text-xs text-slate-500 tabular-nums">Diferença: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Média Diária</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiDailyAvg" class="text-2xl font-bold text-slate-900 tabular-nums">R$ 0,00</div>
+          <div id="kpiDailyAvgSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">0 dias com venda</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Melhor Dia Semana</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiBestWeekday" class="text-2xl font-bold text-slate-900">—</div>
+          <div id="kpiBestWeekdaySub" class="mt-1.5 text-xs text-slate-500 tabular-nums">Total: R$ 0,00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Modalidade Líder</span>
+            <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center"><i data-lucide="credit-card" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTopMethod" class="text-2xl font-bold text-slate-900">—</div>
+          <div id="kpiTopMethodSub" class="mt-1.5 text-xs text-slate-500 tabular-nums">0% do faturamento</div>
+        </div>
+      </div>
+
+      <!-- BLOCO DE PROJEÇÃO (MÊS, SEMESTRE E ANO / YTD) -->
+      <div id="projectionSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Projeção de Vendas (Ritmo Atual)</h2>
+            <p id="projectionBasisText" class="text-xs text-slate-500 mt-0.5">Calculada a partir das vendas realizadas até o momento no período de referência</p>
+          </div>
+          <span id="projectionMethodBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 tabular-nums">Base: Ritmo diário</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span>Projeção Mensal</span>
+              <span id="projMonthBadge" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-semibold">Mês</span>
+            </div>
+            <div id="projMonthValue" class="text-xl sm:text-2xl font-bold text-slate-900">R$ 0,00</div>
+            <div id="projMonthSub" class="text-xs text-slate-500">Realizado: R$ 0,00 • Ritmo: R$ 0,00/dia</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span>Projeção Semestral</span>
+              <span id="projSemesterBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold">Semestre</span>
+            </div>
+            <div id="projSemesterValue" class="text-xl sm:text-2xl font-bold text-slate-900">R$ 0,00</div>
+            <div id="projSemesterSub" class="text-xs text-slate-500">Realizado: R$ 0,00 • Ritmo: R$ 0,00/dia</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span>Projeção Anual (YTD)</span>
+              <span id="projYearBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">YTD</span>
+            </div>
+            <div id="projYearValue" class="text-xl sm:text-2xl font-bold text-slate-900">R$ 0,00</div>
+            <div id="projYearSub" class="text-xs text-slate-500">YTD Realizado: R$ 0,00 • Ritmo: R$ 0,00/dia</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS (2x2) -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho Diário Comparativo</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Evolução dia a dia sobreposta • Clique ou arraste no gráfico para inspecionar/selecionar</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnDailyModeDay" type="button" onclick="setDailyChartMode('day')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Dia a Dia</button>
+              <button id="btnDailyModeAccum" type="button" onclick="setDailyChartMode('accum')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Acumulado</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartDailyComparison"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (12 Meses)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Faturamento mês a mês (Ano Atual vs Anterior)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2"><span id="monthlyHighlightBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 tabular-nums">Melhor mês: —</span><button id="btnClearChartSelection" type="button" onclick="clearChartSelection()" class="hidden px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Limpar seleção</button></div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartMonthlyComparison"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Performance por Dia da Semana</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Faturamento acumulado de Segunda a Domingo</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnWeekdayModeTotal" type="button" onclick="setWeekdayChartMode('total')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Total</button>
+              <button id="btnWeekdayModeAvg" type="button" onclick="setWeekdayChartMode('avg')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Média</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartWeekdayPerformance"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Desempenho por Modalidade de Venda</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Distribuição (%) e comparativo por forma de pagamento</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnMethodModeCompare" type="button" onclick="setMethodChartMode('compare')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Mix de Recebimentos</button>
+              <button id="btnMethodModeShare" type="button" onclick="setMethodChartMode('share')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Participação (%)</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartPaymentMethods"></canvas></div>
+        </div>
+      </div>
+
+      <!-- DETALHAMENTO POR MODALIDADE -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Detalhamento por Modalidade de Pagamento</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Valor bruto, participação percentual e variação contra o comparativo</p>
+          </div>
+          <span id="methodsTotalBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full tabular-nums">Total Bruto: R$ 0,00</span>
+        </div>
+
+        <div id="methodMiniCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mb-5"></div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Modalidade</th>
+                <th class="px-4 py-3 text-right">Período Atual</th>
+                <th class="px-4 py-3 text-right">Período Comparado</th>
+                <th class="px-4 py-3 text-right">Diferença (R$)</th>
+                <th class="px-4 py-3 text-right">Variação (%)</th>
+                <th class="px-4 py-3 text-right">% do Total</th>
+                <th class="px-4 py-3 text-right">Média / Dia Ativo</th>
+              </tr>
+            </thead>
+            <tbody id="methodsBreakdownTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TABELA MENSAL -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (Mês a Mês)</h2>
+          <p id="monthlyTableSubtitle" class="text-xs text-slate-500 mt-0.5">Visão consolidada por mês</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-3 text-left">Mês</th>
+                <th class="px-4 py-3 text-right">Faturamento Bruto</th>
+                <th class="px-4 py-3 text-right">Dias c/ Venda</th>
+                <th class="px-4 py-3 text-right">Média Diária</th>
+                <th class="px-4 py-3 text-right">vs. Mês Anterior</th>
+                <th class="px-4 py-3 text-right">vs. Mesmo Mês (Ano Ant.)</th>
+                <th class="px-4 py-3 text-left">Principal Modalidade</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyComparisonTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: LANÇAR & HISTÓRICO -->
+    <section id="view-lancamentos" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
+            <div>
+              <h2 id="inlineFormTitle" class="text-base font-bold text-slate-900">Lançar Vendas do Dia</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Informe o valor bruto por modalidade</p>
+            </div>
+            <button id="inlineCancelEditBtn" type="button" onclick="cancelInlineEdit()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer">Cancelar</button>
+          </div>
+
+          <form id="inlineSaleForm" onsubmit="handleFormSubmit(event, 'inline')" class="space-y-4">
+            <input type="hidden" id="inlineEditId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="inlineDate" class="block text-xs font-semibold text-slate-700 mb-1">Data da Venda *</label>
+                <input type="date" id="inlineDate" required onchange="checkExistingDate('inline')" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
+              </div>
+              <div>
+                <label for="inlineNotes" class="block text-xs font-semibold text-slate-700 mb-1">Observação (Opcional)</label>
+                <input type="text" id="inlineNotes" placeholder="Ex.: Feriado, sábado..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
+              </div>
+            </div>
+
+            <div id="inlineExistingHint" class="hidden text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Já existe lançamento nesta data. Salvar irá atualizar o dia.
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inlineDinheiro" class="block text-xs font-semibold text-slate-700 mb-1">Dinheiro (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineDinheiro" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineDebito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Débito (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineDebito" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineCredito" class="block text-xs font-semibold text-slate-700 mb-1">Cartão Crédito (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineCredito" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label for="inlineParcelado" class="block text-xs font-semibold text-slate-700 mb-1">Parcelado (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlineParcelado" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="inlinePix" class="block text-xs font-semibold text-slate-700 mb-1">Pix (R$)</label>
+                <input type="number" step="0.01" min="0" id="inlinePix" value="0.00" oninput="updateTotalPreview('inline')" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-900 text-white p-4 flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-300 font-medium">Total Bruto do Dia</div>
+                <div class="text-[11px] text-slate-400">Soma automática das modalidades</div>
+              </div>
+              <div id="inlineTotalPreview" class="text-xl font-bold tabular-nums text-emerald-400">R$ 0,00</div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+              <span id="inlineSubmitLabel">Salvar Lançamento</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Histórico de Lançamentos</h2>
+              <p id="ledgerCountLabel" class="text-xs text-slate-500 mt-0.5">0 registros encontrados</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="ledgerSearchInput" oninput="renderLedgerTable()" placeholder="Buscar data ou obs..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none w-44" />
+              <input type="month" id="ledgerMonthFilter" onchange="renderLedgerTable()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate
