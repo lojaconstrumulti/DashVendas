@@ -1,1 +1,691 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DashVendas - Vendas, Projeções, Taxas e Conciliação</title>
+  <style>
+    :root {
+      --navy: #12263a;
+      --navy-light: #1e3a56;
+      --yellow: #ffe600;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
 
+    /* Bloqueio opcional (só ativa se o usuário clicar em "Bloquear Agora" após cadastrar um PIN) */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: var(--navy);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 20px;
+    }
+    .lock-box {
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+      max-width: 380px;
+      padding: 24px;
+      border-radius: 12px;
+      border-top: 6px solid var(--yellow);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+    }
+    .lock-box h2 { margin: 0 0 8px; color: var(--navy); }
+    .lock-box p { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 20px;
+      border-bottom: 4px solid var(--yellow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge-ml {
+      background: var(--yellow);
+      color: var(--navy);
+      font-weight: bold;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .acoes-topo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      background: #e2e8f0;
+      color: var(--navy);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--navy);
+      color: var(--yellow);
+      border-color: var(--navy);
+    }
+    .tab-panel { display: none; gap: 18px; }
+    .tab-panel.active { display: grid; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h3 {
+      margin: 0 0 12px;
+      color: var(--navy);
+      font-size: 16px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--navy);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .kpi.destaque { border-left-color: #eab308; }
+    .kpi span { font-size: 12px; color: var(--muted); display: block; }
+    .kpi strong { font-size: 18px; color: var(--navy); margin-top: 4px; display: block; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--text);
+      gap: 4px;
+    }
+    input, select, button {
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid #94a3b8;
+      font-size: 13px;
+    }
+    button {
+      background: var(--navy);
+      color: #fff;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: var(--navy-light); }
+    button.btn-amarelo {
+      background: var(--yellow);
+      color: var(--navy);
+    }
+    button.btn-claro {
+      background: #e2e8f0;
+      color: var(--navy);
+    }
+    button.btn-perigo {
+      background: #b91c1c;
+      color: #fff;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    .barra-resumo {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13px;
+    }
+
+    .tabela-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f1f5f9; color: var(--navy); }
+
+    .filtros {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    @media print {
+      header, .tabs, #lockScreen, .no-print { display: none !important; }
+      .tab-panel { display: grid !important; }
+      body { background: #fff; }
+      .card { border: 1px solid #ccc; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Tela de bloqueio (só aparece se você clicar em "Bloquear Tela" depois de cadastrar um PIN) -->
+  <div id="lockScreen">
+    <div class="lock-box">
+      <h2>Tela Bloqueada - DashVendas</h2>
+      <p>Digite o PIN que você cadastrou para desbloquear.</p>
+      <form id="formPin" style="display:grid; gap:10px;">
+        <input type="password" id="inputPin" placeholder="Digite seu PIN" required />
+        <button type="submit">Desbloquear</button>
+      </form>
+      <small id="msgPin" style="color:#b91c1c; display:block; margin-top:8px;"></small>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <span class="badge-ml">DASHVENDAS</span>
+      <div>
+        <strong>Vendas, Projeções, Taxas e Conciliação</strong><br />
+        <small style="opacity:0.85;">Anos 2025 e 2026 • Operadora + Bandeira + Modalidade</small>
+      </div>
+    </div>
+    <div class="acoes-topo no-print">
+      <button type="button" class="btn-amarelo" onclick="exportarExcelXLS()">Exportar Excel (.XLS)</button>
+      <button type="button" class="btn-claro" onclick="window.print()">Exportar / Imprimir PDF</button>
+      <button type="button" class="btn-claro" onclick="abrirAbaPin()">Cadastrar / Alterar PIN</button>
+      <button type="button" class="btn-claro" onclick="bloquearTela()">Bloquear Tela</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- KPIs Gerais -->
+    <div class="kpis" id="painelKpis"></div>
+
+    <!-- Navegação por Abas -->
+    <div class="tabs no-print">
+      <button type="button" class="tab-btn active" data-tab="lancamentos">1. Vendas & Conciliação</button>
+      <button type="button" class="tab-btn" data-tab="projecoes">2. Projeções (Mensal / Semestral / YTD)</button>
+      <button type="button" class="tab-btn" data-tab="taxas">3. Tabela de Taxas (Operadora + Bandeira)</button>
+      <button type="button" class="tab-btn" data-tab="seguranca">4. Cadastrar PIN & Backup</button>
+    </div>
+
+    <!-- ABA 1: VENDAS & CONCILIAÇÃO -->
+    <section id="tab-lancamentos" class="tab-panel active">
+      <div class="card">
+        <h3>Novo Lançamento Diário de Venda</h3>
+        <form id="formVenda">
+          <div class="grid">
+            <label>
+              Data da Venda
+              <input type="date" id="dataVenda" required />
+            </label>
+
+            <label>
+              Meio de Pagamento
+              <select id="meioPagamento">
+                <option value="pix">Pix</option>
+                <option value="dinheiro">Dinheiro</option>
+                <option value="debito">Cartão - Débito</option>
+                <option value="credito_vista">Cartão - Crédito à vista</option>
+                <option value="parcelado_2_6">Cartão - Parcelado (2x–6x)</option>
+                <option value="parcelado_7_12">Cartão - Parcelado (7x–12x)</option>
+              </select>
+            </label>
+
+            <label id="boxOperadora">
+              Operadora
+              <select id="operadoraVenda">
+                <option value="PagBank">PagBank</option>
+                <option value="Sicoob">Sicoob</option>
+                <option value="PicPay">PicPay</option>
+              </select>
+            </label>
+
+            <label id="boxBandeira">
+              Bandeira
+              <select id="bandeiraVenda">
+                <option value="Visa">Visa</option>
+                <option value="Master">Master</option>
+                <option value="Elo">Elo</option>
+                <option value="Demais">Demais</option>
+              </select>
+            </label>
+
+            <label>
+              Valor Bruto (R$)
+              <input type="number" id="brutoVenda" step="0.01" min="0.01" value="150.00" required />
+            </label>
+
+            <label>
+              Taxa Aplicada (%)
+              <input type="number" id="taxaVenda" step="0.01" min="0" value="0.00" required />
+            </label>
+
+            <label>
+              Status Conciliação
+              <select id="statusConciliacao">
+                <option value="Conciliado">Conciliado</option>
+                <option value="Pendente">Pendente</option>
+              </select>
+            </label>
+
+            <label style="justify-content:flex-end;">
+              <span>&nbsp;</span>
+              <button type="submit">Salvar Lançamento</button>
+            </label>
+          </div>
+        </form>
+
+        <div class="barra-resumo" id="previaVenda"></div>
+      </div>
+
+      <div class="card">
+        <div class="filtros no-print">
+          <h3 style="margin:0; margin-right:auto;">Extrato e Conciliação de Vendas</h3>
+          <select id="filtroAno">
+            <option value="TODOS">Todos os Anos</option>
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+          </select>
+          <select id="filtroMeio">
+            <option value="TODOS">Todos os Meios</option>
+            <option value="pix">Pix</option>
+            <option value="dinheiro">Dinheiro</option>
+            <option value="debito">Débito</option>
+            <option value="credito_vista">Crédito à vista</option>
+            <option value="parcelado_2_6">Parcelado (2x–6x)</option>
+            <option value="parcelado_7_12">Parcelado (7x–12x)</option>
+          </select>
+          <select id="filtroOp">
+            <option value="TODAS">Todas Operadoras</option>
+            <option value="PagBank">PagBank</option>
+            <option value="Sicoob">Sicoob</option>
+            <option value="PicPay">PicPay</option>
+            <option value="-">Sem Operadora (Pix/Dinheiro)</option>
+          </select>
+          <select id="filtroBand">
+            <option value="TODAS">Todas Bandeiras</option>
+            <option value="Visa">Visa</option>
+            <option value="Master">Master</option>
+            <option value="Elo">Elo</option>
+            <option value="Demais">Demais</option>
+            <option value="-">Sem Bandeira</option>
+          </select>
+          <select id="filtroStatus">
+            <option value="TODOS">Todos Status</option>
+            <option value="Conciliado">Conciliado</option>
+            <option value="Pendente">Pendente</option>
+          </select>
+        </div>
+
+        <div class="barra-resumo" id="resumoFiltrado"></div>
+
+        <div class="tabela-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Meio</th>
+                <th>Operadora</th>
+                <th>Bandeira</th>
+                <th>Bruto</th>
+                <th>Taxa (%)</th>
+                <th>Desconto</th>
+                <th>Líquido</th>
+                <th>Status</th>
+                <th class="no-print">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="corpoVendas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: PROJEÇÕES -->
+    <section id="tab-projecoes" class="tab-panel">
+      <div class="card">
+        <h3>Projeções Mensal, Semestral e YTD (2025 e 2026)</h3>
+        <div class="filtros">
+          <label>
+            Ano de Referência
+            <select id="projAno">
+              <option value="2026" selected>2026</option>
+              <option value="2025">2025</option>
+            </select>
+          </label>
+          <label>
+            Ajuste de Crescimento (%)
+            <input type="number" id="projCrescimento" step="1" value="0" style="width:110px;" />
+          </label>
+        </div>
+        <div class="kpis" id="cardsProjecao" style="margin-top:12px;"></div>
+        <div class="tabela-wrap" style="margin-top:16px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Bruto Realizado</th>
+                <th>Líquido Realizado</th>
+                <th>Projeção Mensal Bruta</th>
+                <th>Projeção Mensal Líquida</th>
+              </tr>
+            </thead>
+            <tbody id="corpoProjecaoMes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: TABELA DE TAXAS -->
+    <section id="tab-taxas" class="tab-panel">
+      <div class="card">
+        <h3>Configuração de Taxas por Operadora, Bandeira e Modalidade</h3>
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Altere os percentuais abaixo e clique em <strong>Salvar Tabela de Taxas</strong>. Os novos lançamentos usarão esses valores automaticamente.
+        </p>
+        <div class="tabela-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Operadora</th>
+                <th>Bandeira</th>
+                <th>Débito (%)</th>
+                <th>Crédito à vista (%)</th>
+                <th>Parcelado 2x–6x (%)</th>
+                <th>Parcelado 7x–12x (%)</th>
+              </tr>
+            </thead>
+            <tbody id="corpoConfigTaxas"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:10px;">
+          <button type="button" onclick="salvarConfigTaxas()">Salvar Tabela de Taxas</button>
+          <button type="button" class="btn-claro" onclick="restaurarTaxasPadrao()">Restaurar Padrão</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: CADASTRAR PIN & BACKUP -->
+    <section id="tab-seguranca" class="tab-panel">
+      <div class="card">
+        <h3>Cadastrar ou Alterar PIN de Acesso</h3>
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Status atual do PIN: <strong id="statusPinAtual">Nenhum PIN cadastrado</strong>
+        </p>
+        <form id="formNovoPin" class="grid" style="max-width:460px;">
+          <label>
+            Seu Novo PIN (4 a 8 dígitos)
+            <input type="password" id="novoPin" minlength="4" maxlength="8" placeholder="Ex.: 4829" required />
+          </label>
+          <label style="justify-content:flex-end;">
+            <span>&nbsp;</span>
+            <button type="submit">Salvar Novo PIN</button>
+          </label>
+        </form>
+        <small id="msgNovoPin" style="color:var(--ok); display:block; margin-top:8px;"></small>
+      </div>
+
+      <div class="card">
+        <h3>Dados de Exemplo e Limpeza</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button type="button" class="btn-amarelo" onclick="carregarExemplos()">Carregar Lançamentos Exemplo (2025/2026)</button>
+          <button type="button" class="btn-perigo" onclick="limparVendas()">Apagar Todos os Lançamentos</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_VENDAS = "dashvendas_lancamentos_v3";
+    const STORAGE_TAXAS = "dashvendas_taxas_v3";
+    const STORAGE_PIN = "dashvendas_pin_v3";
+
+    const TAXAS_PADRAO = {
+      PagBank: {
+        Visa:   { debito: 1.39, credito_vista: 3.19, parcelado_2_6: 4.49, parcelado_7_12: 5.59 },
+        Master: { debito: 1.39, credito_vista: 3.19, parcelado_2_6: 4.49, parcelado_7_12: 5.59 },
+        Elo:    { debito: 1.89, credito_vista: 3.79, parcelado_2_6: 4.99, parcelado_7_12: 6.19 },
+        Demais: { debito: 2.19, credito_vista: 4.19, parcelado_2_6: 5.39, parcelado_7_12: 6.59 }
+      },
+      Sicoob: {
+        Visa:   { debito: 1.25, credito_vista: 2.89, parcelado_2_6: 3.99, parcelado_7_12: 4.99 },
+        Master: { debito: 1.25, credito_vista: 2.89, parcelado_2_6: 3.99, parcelado_7_12: 4.99 },
+        Elo:    { debito: 1.69, credito_vista: 3.49, parcelado_2_6: 4.59, parcelado_7_12: 5.69 },
+        Demais: { debito: 1.99, credito_vista: 3.89, parcelado_2_6: 4.99, parcelado_7_12: 6.10 }
+      },
+      PicPay: {
+        Visa:   { debito: 1.49, credito_vista: 3.29, parcelado_2_6: 4.59, parcelado_7_12: 5.79 },
+        Master: { debito: 1.49, credito_vista: 3.29, parcelado_2_6: 4.59, parcelado_7_12: 5.79 },
+        Elo:    { debito: 1.95, credito_vista: 3.89, parcelado_2_6: 5.19, parcelado_7_12: 6.39 },
+        Demais: { debito: 2.25, credito_vista: 4.29, parcelado_2_6: 5.49, parcelado_7_12: 6.79 }
+      }
+    };
+
+    const NOMES_MEIO = {
+      pix: "Pix",
+      dinheiro: "Dinheiro",
+      debito: "Débito",
+      credito_vista: "Crédito à vista",
+      parcelado_2_6: "Parcelado (2x–6x)",
+      parcelado_7_12: "Parcelado (7x–12x)"
+    };
+
+    const NOMES_MES = [
+      "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+      "Jul", "Ago", "Set", "Out", "Nov", "Dez"
+    ];
+
+    let memoriaPin = "";
+    let memoriaTaxas = JSON.parse(JSON.stringify(TAXAS_PADRAO));
+    let memoriaVendas = [];
+
+    function lerStorage(chave, fallback) {
+      try {
+        const raw = localStorage.getItem(chave);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function salvarStorage(chave, valor) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(valor));
+      } catch (e) {
+        // Continua funcionando em memória caso o navegador bloqueie storage
+      }
+    }
+
+    function lerPin() {
+      try {
+        return localStorage.getItem(STORAGE_PIN) || memoriaPin;
+      } catch (e) {
+        return memoriaPin;
+      }
+    }
+
+    function salvarPin(novoPin) {
+      memoriaPin = novoPin;
+      try {
+        localStorage.setItem(STORAGE_PIN, novoPin);
+      } catch (e) {
+        // Ignora erro de armazenamento local
+      }
+    }
+
+    let taxas = lerStorage(STORAGE_TAXAS, memoriaTaxas);
+    let vendas = lerStorage(STORAGE_VENDAS, memoriaVendas);
+
+    const fmtBRL = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    function atualizarStatusPin() {
+      const pinAtual = lerPin();
+      document.getElementById("statusPinAtual").textContent = pinAtual
+        ? "PIN cadastrado e ativo"
+        : "Nenhum PIN cadastrado ainda";
+    }
+
+    function abrirAbaPin() {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "seguranca"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-seguranca"));
+      atualizarStatusPin();
+    }
+
+    function bloquearTela() {
+      const pinAtual = lerPin();
+      if (!pinAtual) {
+        abrirAbaPin();
+        document.getElementById("msgNovoPin").textContent = "Cadastre primeiro o seu novo PIN abaixo antes de bloquear a tela.";
+        return;
+      }
+      document.getElementById("inputPin").value = "";
+      document.getElementById("msgPin").textContent = "";
+      document.getElementById("lockScreen").style.display = "flex";
+    }
+
+    document.getElementById("formPin").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (document.getElementById("inputPin").value === lerPin()) {
+        document.getElementById("lockScreen").style.display = "none";
+      } else {
+        document.getElementById("msgPin").textContent = "PIN incorreto. Tente novamente.";
+      }
+    });
+
+    document.getElementById("formNovoPin").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const p = document.getElementById("novoPin").value.trim();
+      if (p.length >= 4) {
+        salvarPin(p);
+        document.getElementById("msgNovoPin").textContent = "Novo PIN cadastrado com sucesso.";
+        document.getElementById("novoPin").value = "";
+        atualizarStatusPin();
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "projecoes") renderizarProjecoes();
+        if (btn.dataset.tab === "taxas") renderizarConfigTaxas();
+        if (btn.dataset.tab === "seguranca") atualizarStatusPin();
+      });
+    });
+
+    const elMeio = document.getElementById("meioPagamento");
+    const elOpVenda = document.getElementById("operadoraVenda");
+    const elBandVenda = document.getElementById("bandeiraVenda");
+    const elBrutoVenda = document.getElementById("brutoVenda");
+    const elTaxaVenda = document.getElementById("taxaVenda");
+    const elBoxOp = document.getElementById("boxOperadora");
+    const elBoxBand = document.getElementById("boxBandeira");
+
+    function isCartao(meio) {
+      return ["debito", "credito_vista", "parcelado_2_6", "parcelado_7_12"].includes(meio);
+    }
+
+    function sincronizarTaxaVenda() {
+      const meio = elMeio.value;
+      const cartao = isCartao(meio);
+      elBoxOp.style.opacity = cartao ? "1" : "0.45";
+      elBoxBand.style.opacity = cartao ? "1" : "0.45";
+      elOpVenda.disabled = !cartao;
+      elBandVenda.disabled = !cartao;
+
+      if (!cartao) {
+        elTaxaVenda.value = "0.00";
+      } else {
+        const t = taxas?.[elOpVenda.value]?.[elBandVenda.value]?.[meio] ?? 0;
+        elTaxaVenda.value = Number(t).toFixed(2);
+      }
+      atualizarPreviaVenda();
+    }
+
+    function atualizarPreviaVenda() {
+      const bruto = parseFloat(elBrutoVenda.value) || 0;
+      const taxa = parseFloat(elTaxaVenda.value) || 0;
+      const desconto = bruto * (taxa / 100);
+      const liquido = bruto - desconto;
+      document.getElementById("previaVenda").innerHTML = `
+        <span><strong>Bruto:</strong> ${fmtBRL(bruto)}</span>
+        <span><strong>Taxa:</strong> ${taxa.toFixed(2)}%</span>
+        <span><strong>Desconto:</strong> ${fmtBRL(desconto)}</span>
+        <span><strong>Líquido:</strong> ${fmtBRL(liquido)}</span>
+      `;
+    }
+
+    document.getElementById("formVenda").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = document.getElementById("dataVenda").value;
+      const meio = elMeio.value;
+      const cartao = isCartao(meio);
+      const operadora = cartao ? elOpVenda.value : "-";
+      const bandeira = cartao ? elBandVenda.value : "-";
+      const bruto = parseFloat(elBrutoVenda.value) || 0;
+      const taxa = parseFloat(elTaxaVenda.value) || 0;
+      const status = document.getElementById("statusConciliacao").value;
+
+      if (!data || bruto <= 0) return;
+
+      const desconto = bruto * (taxa / 100);
+      const
