@@ -17,7 +17,7 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
-  <!-- SheetJS (XLSX) -->
+  <!-- SheetJS (XLSX / XLS) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- html2canvas & jsPDF para exportação fiel em PDF Paisagem -->
@@ -98,26 +98,30 @@
                 <span id="syncStatusText">Carregando...</span>
               </span>
             </div>
-            <p class="text-xs text-slate-400">Gestão &amp; Inteligência de Vendas • Dashboard Analítico</p>
+            <p class="text-xs text-slate-400">Gestão &amp; Inteligência de Vendas • Receitas, Despesas &amp; Conciliação</p>
           </div>
         </div>
 
         <div class="flex items-center gap-2">
           <button type="button" onclick="openEntryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>+ Lançar</span>
+            <span>+ Lançar Venda</span>
+          </button>
+          <button type="button" onclick="switchTab('despesas')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition cursor-pointer">
+            <i data-lucide="receipt" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">+ Despesa</span>
           </button>
           <button type="button" onclick="exportBackupJSON()" title="Baixar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
             <i data-lucide="download" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Backup</span>
+            <span class="hidden md:inline">Backup</span>
           </button>
           <button type="button" onclick="document.getElementById('importJsonInput').click()" title="Restaurar backup .json" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
             <i data-lucide="upload" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Restaurar</span>
+            <span class="hidden md:inline">Restaurar</span>
           </button>
           <button type="button" onclick="openSecurityModal()" title="Configurar segurança (Biometria / PIN)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
             <i data-lucide="shield" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Segurança</span>
+            <span class="hidden md:inline">Segurança</span>
           </button>
           <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
         </div>
@@ -157,14 +161,10 @@
         </div>
         <div id="pdfReportGeneratedAt" class="text-xs text-slate-300 text-right tabular-nums"></div>
       </div>
-      <div id="pdfConsolidatedSummaryStrip" class="hidden grid-cols-4 gap-3 pt-2 border-t border-slate-800 text-xs tabular-nums">
+      <div id="pdfConsolidatedSummaryStrip" class="hidden grid-cols-2 md:grid-cols-5 gap-3 pt-2 border-t border-slate-800 text-xs tabular-nums">
         <div class="bg-slate-800/80 rounded-xl px-3 py-2">
           <div class="text-slate-400">Faturamento Bruto</div>
           <div id="pdfSumSales" class="text-sm font-bold text-white mt-0.5">R$ 0,00</div>
-        </div>
-        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
-          <div class="text-slate-400">Conciliação Líquida</div>
-          <div id="pdfSumReconNet" class="text-sm font-bold text-emerald-400 mt-0.5">R$ 0,00</div>
         </div>
         <div class="bg-slate-800/80 rounded-xl px-3 py-2">
           <div class="text-slate-400">Despesas Empresa</div>
@@ -173,6 +173,14 @@
         <div class="bg-slate-800/80 rounded-xl px-3 py-2">
           <div class="text-slate-400">Despesas Pessoais</div>
           <div id="pdfSumExpPersonal" class="text-sm font-bold text-amber-300 mt-0.5">R$ 0,00</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Conciliação Líquida</div>
+          <div id="pdfSumReconNet" class="text-sm font-bold text-emerald-400 mt-0.5">R$ 0,00</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Saldo (Bruto − Despesas)</div>
+          <div id="pdfSumBalance" class="text-sm font-bold text-white mt-0.5">R$ 0,00</div>
         </div>
       </div>
     </div>
@@ -240,7 +248,7 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               <button type="button" onclick="exportToExcel()" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer">
                 <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-                <span>Excel</span>
+                <span>XLS</span>
               </button>
               <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
@@ -291,7 +299,7 @@
         </div>
       </div>
 
-      <!-- KPIs -->
+      <!-- KPIs DE VENDAS -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 print-break-inside-avoid">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
           <div class="flex items-center justify-between text-slate-500 mb-2">
@@ -342,6 +350,49 @@
         </div>
       </div>
 
+      <!-- INDICADORES DE DESPESAS VS RECEITAS (ENTRADAS X SAÍDAS) -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 print-break-inside-avoid">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Indicadores de Receitas vs. Despesas Pagas (Entradas × Saídas)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Acompanhe o saldo do período, se a entrada supera a saída e onde o dinheiro está sendo gasto</p>
+          </div>
+          <span id="cashFlowVerdictBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 tabular-nums">Aguardando dados</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 tabular-nums">
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Entradas (Receitas)</div>
+            <div id="indCashIn" class="text-xl font-bold text-emerald-700">R$ 0,00</div>
+            <div class="text-[11px] text-slate-500">Faturamento bruto no período</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Saídas (Despesas Pagas)</div>
+            <div id="indCashOut" class="text-xl font-bold text-rose-600">R$ 0,00</div>
+            <div id="indCashOutSplit" class="text-[11px] text-slate-500">Emp.: R$ 0,00 • Pess.: R$ 0,00</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Saldo (Entrada − Saída)</div>
+            <div id="indCashBalance" class="text-xl font-bold text-slate-900">R$ 0,00</div>
+            <div id="indCashBalanceSub" class="text-[11px] text-slate-500">—</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Comprometimento (%)</div>
+            <div id="indExpenseRatio" class="text-xl font-bold text-slate-900">0,0%</div>
+            <div id="indExpenseRatioSub" class="text-[11px] text-slate-500">Saídas sobre as entradas</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Onde Mais Gasta</div>
+            <div id="indTopExpenseCat" class="text-lg font-bold text-slate-900 truncate">—</div>
+            <div id="indTopExpenseCatSub" class="text-[11px] text-slate-500">R$ 0,00 no período</div>
+          </div>
+        </div>
+      </div>
+
       <!-- BLOCO DE PROJEÇÃO -->
       <div id="projectionSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 print-break-inside-avoid">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -382,13 +433,13 @@
         </div>
       </div>
 
-      <!-- GRÁFICOS (2x2) -->
+      <!-- GRÁFICOS DE VENDAS (2x2) -->
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Desempenho Diário Comparativo</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Evolução dia a dia sobreposta • Clique ou arraste no gráfico para inspecionar/selecionar</p>
+              <p class="text-xs text-slate-500 mt-0.5">Evolução dia a dia sobreposta • Clique no gráfico para inspecionar/selecionar</p>
             </div>
             <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
               <button id="btnDailyModeDay" type="button" onclick="setDailyChartMode('day')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Dia a Dia</button>
@@ -435,6 +486,35 @@
             </div>
           </div>
           <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartPaymentMethods"></canvas></div>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS DE ANÁLISE DE DESPESAS VS RECEITAS E ONDE ESTÁ GASTANDO -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Receitas (Entradas) vs. Despesas (Saídas)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Comparativo mês a mês no ano selecionado (Empresa + Pessoal)</p>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/70">Entradas × Saídas</span>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartCashFlowVsExpenses"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Onde Você Está Gastando (Por Categoria)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Distribuição das despesas pagas no período selecionado</p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold no-print">
+              <button id="btnExpChartScopeAll" type="button" onclick="setExpenseChartScope('all')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Todas</button>
+              <button id="btnExpChartScopeEmp" type="button" onclick="setExpenseChartScope('empresa')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Empresa</button>
+              <button id="btnExpChartScopePers" type="button" onclick="setExpenseChartScope('pessoal')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Pessoal</button>
+            </div>
+          </div>
+          <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartExpensesByCategory"></canvas></div>
         </div>
       </div>
 
@@ -880,7 +960,7 @@
       </div>
     </section>
 
-    <!-- ABA 4: DESPESAS DIÁRIAS (EMPRESA E PESSOAIS) -->
+    <!-- ABA 4: DESPESAS PAGAS NO DIA (EMPRESA E PESSOAIS) -->
     <section id="view-despesas" class="hidden space-y-6">
       <!-- RESUMO DE DESPESAS -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums print-break-inside-avoid">
@@ -913,24 +993,47 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- FORMULÁRIO DE DESPESA DIÁRIA -->
+        <!-- FORMULÁRIO DE DESPESA PAGA NO DIA (COM VENCIMENTO EM QUALQUER FORMA DE PAGAMENTO) -->
         <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 no-print">
-          <div class="border-b border-slate-100 pb-3.5">
-            <h2 class="text-base font-bold text-slate-900">Lançar Despesa Diária</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Registre saídas diárias separando o que é da empresa e o que é pessoal</p>
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+            <div>
+              <h2 id="expFormTitle" class="text-base font-bold text-slate-900">Lançar Despesa Paga no Dia</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Boleto, Pix ou Cartão • Empresa ou Pessoal • Inclua o vencimento</p>
+            </div>
+            <button id="expCancelEditBtn" type="button" onclick="cancelExpenseEdit()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer">Cancelar</button>
           </div>
 
           <form id="expenseForm" onsubmit="handleExpenseSubmit(event)" class="space-y-4">
+            <input type="hidden" id="expEditId" value="" />
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label for="expDate" class="block text-xs font-semibold text-slate-700 mb-1">Data da Despesa *</label>
+                <label for="expDate" class="block text-xs font-semibold text-slate-700 mb-1">Data de Pagamento *</label>
                 <input type="date" id="expDate" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
               </div>
+              <div>
+                <label for="expDueDate" class="block text-xs font-semibold text-slate-700 mb-1">Data de Vencimento *</label>
+                <input type="date" id="expDueDate" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label for="expScope" class="block text-xs font-semibold text-slate-700 mb-1">Origem / Tipo *</label>
                 <select id="expScope" onchange="updateExpenseCategoryOptions()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-800 outline-none">
                   <option value="empresa">🏢 Empresa</option>
                   <option value="pessoal">👤 Pessoal</option>
+                </select>
+              </div>
+              <div>
+                <label for="expMethod" class="block text-xs font-semibold text-slate-700 mb-1">Forma de Pagamento *</label>
+                <select id="expMethod" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-800 outline-none">
+                  <option value="Boleto">📄 Boleto</option>
+                  <option value="Pix">⚡ Pix</option>
+                  <option value="Cartão Débito">💳 Cartão Débito</option>
+                  <option value="Cartão Crédito">💳 Cartão Crédito</option>
+                  <option value="Cartão Parcelado">🗓️ Cartão Parcelado</option>
+                  <option value="Dinheiro">💵 Dinheiro</option>
                 </select>
               </div>
             </div>
@@ -941,73 +1044,90 @@
                 <select id="expCategory" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none"></select>
               </div>
               <div>
-                <label for="expMethod" class="block text-xs font-semibold text-slate-700 mb-1">Forma de Pagamento</label>
-                <select id="expMethod" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none">
-                  <option value="Pix">Pix</option>
-                  <option value="Dinheiro">Dinheiro</option>
-                  <option value="Cartão Débito">Cartão Débito</option>
-                  <option value="Cartão Crédito">Cartão Crédito</option>
-                  <option value="Boleto / Transferência">Boleto / Transferência</option>
-                </select>
+                <label for="expAmount" class="block text-xs font-semibold text-slate-700 mb-1">Valor Pago (R$) *</label>
+                <input type="number" step="0.01" min="0.01" id="expAmount" value="0.00" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold tabular-nums text-slate-900 outline-none" />
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label for="expAmount" class="block text-xs font-semibold text-slate-700 mb-1">Valor (R$) *</label>
-                <input type="number" step="0.01" min="0.01" id="expAmount" value="0.00" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold tabular-nums text-slate-900 outline-none" />
-              </div>
-              <div>
-                <label for="expDescription" class="block text-xs font-semibold text-slate-700 mb-1">Descrição / Observação *</label>
-                <input type="text" id="expDescription" required placeholder="Ex.: Material limpeza, combustível..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
-              </div>
+            <div>
+              <label for="expDescription" class="block text-xs font-semibold text-slate-700 mb-1">Descrição / Favorecido / Observação *</label>
+              <input type="text" id="expDescription" required placeholder="Ex.: Boleto fornecedor, Pix energia, Cartão..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
             </div>
 
             <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
-              Salvar Despesa Diária
+              <span id="expSubmitLabel">Salvar Despesa Paga</span>
             </button>
           </form>
         </div>
 
-        <!-- HISTÓRICO DE DESPESAS -->
+        <!-- CONSULTA E HISTÓRICO DE DESPESAS COM FILTROS, EDIÇÃO E EXPORTAÇÃO XLS / PDF -->
         <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 print-break-inside-avoid">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Histórico de Despesas Diárias</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Acompanhe lançamentos da empresa e pessoais com filtros rápidos</p>
+              <h2 class="text-base font-bold text-slate-900">Consulta e Histórico de Despesas</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Filtre, edite ou exporte relatórios em PDF (paisagem), Excel (XLS/XLSX) ou CSV</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 no-print">
-              <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
+            <div class="flex flex-wrap items-center gap-1.5 no-print">
+              <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
                 <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                <span>PDF Paisagem</span>
+                <span>PDF</span>
               </button>
-              <button type="button" onclick="exportExpensesCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">
+              <button type="button" onclick="exportExpensesXLS()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>XLS</span>
+              </button>
+              <button type="button" onclick="exportExpensesCSV()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer">
                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                <span>Exportar Despesas CSV</span>
+                <span>CSV</span>
               </button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 no-print">
-            <select id="expScopeFilter" onchange="renderExpensesTable()" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-800 outline-none">
-              <option value="all">Todas (Empresa + Pessoal)</option>
-              <option value="empresa">Somente Empresa</option>
-              <option value="pessoal">Somente Pessoal</option>
-            </select>
-            <input type="month" id="expMonthFilter" onchange="renderExpensesTable()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 outline-none" />
-            <input type="text" id="expSearchInput" oninput="renderExpensesTable()" placeholder="Buscar categoria ou descrição..." class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 outline-none" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 no-print">
+            <div>
+              <label for="expStartDateFilter" class="block text-[11px] font-semibold text-slate-500 mb-1">Pgto De</label>
+              <input type="date" id="expStartDateFilter" onchange="renderExpensesTable()" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none" />
+            </div>
+            <div>
+              <label for="expEndDateFilter" class="block text-[11px] font-semibold text-slate-500 mb-1">Pgto Até</label>
+              <input type="date" id="expEndDateFilter" onchange="renderExpensesTable()" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none" />
+            </div>
+            <div>
+              <label for="expScopeFilter" class="block text-[11px] font-semibold text-slate-500 mb-1">Origem</label>
+              <select id="expScopeFilter" onchange="renderExpensesTable()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none">
+                <option value="all">Todas (Emp. + Pess.)</option>
+                <option value="empresa">Somente Empresa</option>
+                <option value="pessoal">Somente Pessoal</option>
+              </select>
+            </div>
+            <div>
+              <label for="expMethodFilter" class="block text-[11px] font-semibold text-slate-500 mb-1">Pagamento</label>
+              <select id="expMethodFilter" onchange="renderExpensesTable()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none">
+                <option value="all">Todas Formas</option>
+                <option value="Boleto">Boleto</option>
+                <option value="Pix">Pix</option>
+                <option value="Cartão Débito">Cartão Débito</option>
+                <option value="Cartão Crédito">Cartão Crédito</option>
+                <option value="Cartão Parcelado">Cartão Parcelado</option>
+                <option value="Dinheiro">Dinheiro</option>
+              </select>
+            </div>
+            <div>
+              <label for="expSearchInput" class="block text-[11px] font-semibold text-slate-500 mb-1">Buscar</label>
+              <input type="text" id="expSearchInput" oninput="renderExpensesTable()" placeholder="Categoria, obs..." class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none" />
+            </div>
           </div>
 
           <div class="overflow-x-auto rounded-xl border border-slate-200/80">
             <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
               <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th class="px-3 py-2.5 text-left">Data</th>
+                  <th class="px-3 py-2.5 text-left">Pgto / Venc.</th>
                   <th class="px-3 py-2.5 text-left">Tipo</th>
                   <th class="px-3 py-2.5 text-left">Categoria / Descrição</th>
                   <th class="px-3 py-2.5 text-left">Pagamento</th>
                   <th class="px-3 py-2.5 text-right">Valor</th>
-                  <th class="px-3 py-2.5 text-center no-print">Ação</th>
+                  <th class="px-3 py-2.5 text-center no-print">Ações</th>
                 </tr>
               </thead>
               <tbody id="expensesTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
@@ -1213,10 +1333,11 @@
     let dailyChartMode = 'day';
     let weekdayChartMode = 'total';
     let methodChartMode = 'compare';
+    let expenseChartScope = 'all';
     let cloudDbRef = null;
     let cloudExpensesRef = null;
     let cloudConnected = false;
-    const charts = { daily: null, monthly: null, weekday: null, methods: null };
+    const charts = { daily: null, monthly: null, weekday: null, methods: null, cashflow: null, expCategory: null };
 
     function updateConsolidatedSummaryStrip(win) {
       const strip = document.getElementById('pdfConsolidatedSummaryStrip');
@@ -1237,11 +1358,15 @@
         : expensesData;
       const totalCompany = expInWin.filter(e => e.scope === 'empresa').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
       const totalPersonal = expInWin.filter(e => e.scope === 'pessoal').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const balance = totalSales - (totalCompany + totalPersonal);
 
       document.getElementById('pdfSumSales').textContent = formatCurrency(totalSales);
-      document.getElementById('pdfSumReconNet').textContent = formatCurrency(totalReconNet);
       document.getElementById('pdfSumExpCompany').textContent = formatCurrency(totalCompany);
       document.getElementById('pdfSumExpPersonal').textContent = formatCurrency(totalPersonal);
+      document.getElementById('pdfSumReconNet').textContent = formatCurrency(totalReconNet);
+      const balEl = document.getElementById('pdfSumBalance');
+      balEl.textContent = (balance >= 0 ? '+' : '') + formatCurrency(balance);
+      balEl.className = `text-sm font-bold mt-0.5 ${balance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
     }
 
     // EXPORTAÇÃO PDF EM FORMATO PAISAGEM (ABA ATUAL OU CONSOLIDADO MULTI-ABAS)
@@ -1402,11 +1527,13 @@
     }
 
     function parseDateISO(isoStr) {
+      if (!isoStr) return new Date();
       const [y, m, d] = isoStr.split('-').map(Number);
       return new Date(y, m - 1, d);
     }
 
     function formatDateBR(isoStr) {
+      if (!isoStr) return '—';
       const d = parseDateISO(isoStr);
       return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
@@ -1476,7 +1603,7 @@
         if (expRaw) {
           const expParsed = JSON.parse(expRaw);
           if (Array.isArray(expParsed)) {
-            expensesData = expParsed.sort((a, b) => b.date.localeCompare(a.date));
+            expensesData = expParsed.map(e => ({ dueDate: e.date, ...e })).sort((a, b) => b.date.localeCompare(a.date));
           }
         }
       } catch (e) {
@@ -1549,12 +1676,13 @@
         cloudExpensesRef.on('value', (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === 'object') {
-            const list = Object.values(val).filter(item => item && item.date && item.id);
+            const list = Object.values(val).filter(item => item && item.date && item.id).map(e => ({ dueDate: e.date, ...e }));
             expensesData = list.sort((a, b) => b.date.localeCompare(a.date));
             try {
               localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(expensesData));
             } catch (e) {}
             renderExpensesTable();
+            renderAll();
           }
         }, () => {});
       } catch (err) {
@@ -1594,26 +1722,28 @@
       refreshIcons();
     }
 
-    // DESPESAS DIÁRIAS (EMPRESA E PESSOAIS)
+    // DESPESAS PAGAS NO DIA (EMPRESA E PESSOAIS)
     function initExpensesTab() {
-      if (!document.getElementById('expDate').value) {
-        document.getElementById('expDate').value = formatDateISO(new Date());
-      }
+      const todayISO = formatDateISO(new Date());
+      if (!document.getElementById('expDate').value) document.getElementById('expDate').value = todayISO;
+      if (!document.getElementById('expDueDate').value) document.getElementById('expDueDate').value = todayISO;
       updateExpenseCategoryOptions();
       renderExpensesTable();
     }
 
-    function updateExpenseCategoryOptions() {
+    function updateExpenseCategoryOptions(selectedCat = '') {
       const scope = document.getElementById('expScope')?.value || 'empresa';
       const sel = document.getElementById('expCategory');
       if (!sel) return;
       const cats = EXPENSE_CATEGORIES[scope] || EXPENSE_CATEGORIES.empresa;
-      sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      sel.innerHTML = cats.map(c => `<option value="${c}" ${c === selectedCat ? 'selected' : ''}>${c}</option>`).join('');
     }
 
     function handleExpenseSubmit(event) {
       event.preventDefault();
+      const editId = document.getElementById('expEditId').value;
       const dateVal = document.getElementById('expDate').value;
+      const dueDateVal = document.getElementById('expDueDate').value || dateVal;
       const scope = document.getElementById('expScope').value;
       const category = document.getElementById('expCategory').value;
       const method = document.getElementById('expMethod').value;
@@ -1621,46 +1751,88 @@
       const description = (document.getElementById('expDescription').value || '').trim();
 
       if (!dateVal || amount <= 0 || !description) {
-        showToast('Preencha data, valor maior que zero e descrição da despesa.', 'info');
+        showToast('Preencha data de pagamento, valor maior que zero e descrição.', 'info');
         return;
       }
 
-      expensesData.unshift({
-        id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        date: dateVal,
-        scope,
-        category,
-        method,
-        amount,
-        description
-      });
+      if (editId) {
+        const idx = expensesData.findIndex(e => e.id === editId);
+        if (idx >= 0) {
+          expensesData[idx] = { ...expensesData[idx], date: dateVal, dueDate: dueDateVal, scope, category, method, amount, description };
+        }
+      } else {
+        expensesData.unshift({
+          id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          date: dateVal,
+          dueDate: dueDateVal,
+          scope,
+          category,
+          method,
+          amount,
+          description
+        });
+      }
 
       expensesData.sort((a, b) => b.date.localeCompare(a.date));
       saveExpensesData();
+      cancelExpenseEdit();
+      renderExpensesTable();
+      renderAll();
+      showToast(`Despesa (${scope === 'empresa' ? 'Empresa' : 'Pessoal'} • ${method}) salva: ${formatCurrency(amount)}`, 'success');
+    }
 
+    function startExpenseEdit(id) {
+      const exp = expensesData.find(e => e.id === id);
+      if (!exp) return;
+      switchTab('despesas');
+      document.getElementById('expFormTitle').textContent = `Editando Despesa (${formatDateBR(exp.date)})`;
+      document.getElementById('expSubmitLabel').textContent = 'Atualizar Despesa';
+      document.getElementById('expCancelEditBtn').classList.remove('hidden');
+      document.getElementById('expEditId').value = exp.id;
+      document.getElementById('expDate').value = exp.date;
+      document.getElementById('expDueDate').value = exp.dueDate || exp.date;
+      document.getElementById('expScope').value = exp.scope || 'empresa';
+      updateExpenseCategoryOptions(exp.category || '');
+      document.getElementById('expMethod').value = exp.method || 'Boleto';
+      document.getElementById('expAmount').value = Number(exp.amount || 0).toFixed(2);
+      document.getElementById('expDescription').value = exp.description || '';
+    }
+
+    function cancelExpenseEdit() {
+      const todayISO = formatDateISO(new Date());
+      document.getElementById('expFormTitle').textContent = 'Lançar Despesa Paga no Dia';
+      document.getElementById('expSubmitLabel').textContent = 'Salvar Despesa Paga';
+      document.getElementById('expCancelEditBtn').classList.add('hidden');
+      document.getElementById('expEditId').value = '';
+      document.getElementById('expDate').value = todayISO;
+      document.getElementById('expDueDate').value = todayISO;
       document.getElementById('expAmount').value = '0.00';
       document.getElementById('expDescription').value = '';
-      renderExpensesTable();
-      showToast(`Despesa (${scope === 'empresa' ? 'Empresa' : 'Pessoal'}) salva: ${formatCurrency(amount)}`, 'success');
     }
 
     function deleteExpenseRecord(id) {
+      if (!confirm('Excluir este lançamento de despesa?')) return;
       expensesData = expensesData.filter(e => e.id !== id);
       saveExpensesData();
       renderExpensesTable();
+      renderAll();
       showToast('Despesa removida.', 'info');
     }
 
     function getFilteredExpenses() {
+      const startDate = document.getElementById('expStartDateFilter')?.value || '';
+      const endDate = document.getElementById('expEndDateFilter')?.value || '';
       const scopeFilter = document.getElementById('expScopeFilter')?.value || 'all';
-      const monthFilter = document.getElementById('expMonthFilter')?.value || '';
+      const methodFilter = document.getElementById('expMethodFilter')?.value || 'all';
       const search = (document.getElementById('expSearchInput')?.value || '').trim().toLowerCase();
 
       return expensesData.filter(e => {
+        if (startDate && e.date < startDate) return false;
+        if (endDate && e.date > endDate) return false;
         if (scopeFilter !== 'all' && e.scope !== scopeFilter) return false;
-        if (monthFilter && !e.date.startsWith(monthFilter)) return false;
+        if (methodFilter !== 'all' && (e.method || '') !== methodFilter) return false;
         if (search) {
-          const hay = `${e.category || ''} ${e.description || ''} ${e.method || ''} ${formatDateBR(e.date)}`.toLowerCase();
+          const hay = `${e.category || ''} ${e.description || ''} ${e.method || ''} ${formatDateBR(e.date)} ${formatDateBR(e.dueDate || e.date)}`.toLowerCase();
           if (!hay.includes(search)) return false;
         }
         return true;
@@ -1688,9 +1860,13 @@
 
       tbody.innerHTML = filtered.map(e => {
         const isCompany = e.scope === 'empresa';
+        const dueStr = e.dueDate && e.dueDate !== e.date ? formatDateBR(e.dueDate) : formatDateBR(e.dueDate || e.date);
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${formatDateBR(e.date)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-800">Pgto: ${formatDateBR(e.date)}</div>
+              <div class="text-[11px] text-slate-500">Venc.: ${dueStr}</div>
+            </td>
             <td class="px-3 py-2.5 whitespace-nowrap">
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${isCompany ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">
                 ${isCompany ? 'Empresa' : 'Pessoal'}
@@ -1700,15 +1876,36 @@
               <div class="font-semibold text-slate-800">${e.category || 'Geral'}</div>
               <div class="text-xs text-slate-500">${e.description || ''}</div>
             </td>
-            <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${e.method || '—'}</td>
+            <td class="px-3 py-2.5 text-xs font-medium text-slate-700 whitespace-nowrap">${e.method || '—'}</td>
             <td class="px-3 py-2.5 text-right font-bold text-rose-600 whitespace-nowrap">-${formatCurrency(e.amount)}</td>
-            <td class="px-3 py-2.5 text-center no-print">
-              <button type="button" onclick="deleteExpenseRecord('${e.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap no-print">
+              <button type="button" onclick="startExpenseEdit('${e.id}')" class="p-1.5 text-slate-500 hover:text-indigo-600 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="deleteExpenseRecord('${e.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </td>
           </tr>
         `;
       }).join('');
       refreshIcons();
+    }
+
+    function exportExpensesXLS() {
+      const rows = getFilteredExpenses();
+      if (!rows.length) {
+        showToast('Nenhuma despesa para exportar.', 'info');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const sheetRows = rows.map(e => ({
+        'Data Pagamento': formatDateBR(e.date),
+        'Data Vencimento': formatDateBR(e.dueDate || e.date),
+        'Origem': e.scope === 'empresa' ? 'Empresa' : 'Pessoal',
+        'Forma de Pagamento': e.method || '',
+        'Categoria': e.category || '',
+        'Descrição': e.description || '',
+        'Valor (R$)': Number(e.amount || 0)
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheetRows), 'Despesas');
+      XLSX.writeFile(wb, `despesas_pagas_${formatDateISO(new Date())}.xls`);
     }
 
     function exportExpensesCSV() {
@@ -1717,13 +1914,14 @@
         showToast('Nenhuma despesa para exportar.', 'info');
         return;
       }
-      const header = 'Data;Tipo;Categoria;Descricao;Pagamento;Valor';
+      const header = 'Data_Pagamento;Data_Vencimento;Tipo;Forma_Pagamento;Categoria;Descricao;Valor';
       const lines = rows.map(e => [
         formatDateBR(e.date),
+        formatDateBR(e.dueDate || e.date),
         e.scope === 'empresa' ? 'Empresa' : 'Pessoal',
+        '"' + String(e.method || '').replace(/"/g, '""') + '"',
         '"' + String(e.category || '').replace(/"/g, '""') + '"',
         '"' + String(e.description || '').replace(/"/g, '""') + '"',
-        '"' + String(e.method || '').replace(/"/g, '""') + '"',
         Number(e.amount || 0).toFixed(2).replace('.', ',')
       ].join(';'));
       const bom = String.fromCharCode(0xFEFF);
@@ -1844,6 +2042,16 @@
       return salesData.filter(r => r.date >= s && r.date <= e);
     }
 
+    function setExpenseChartScope(scope) {
+      expenseChartScope = scope;
+      ['all', 'empresa', 'pessoal'].forEach(k => {
+        const btnId = k === 'all' ? 'btnExpChartScopeAll' : (k === 'empresa' ? 'btnExpChartScopeEmp' : 'btnExpChartScopePers');
+        const el = document.getElementById(btnId);
+        if (el) el.className = scope === k ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      });
+      renderAll();
+    }
+
     function renderAll() {
       document.getElementById('emptyStateBox').classList.toggle('hidden', salesData.length > 0);
       updateStatusBadge();
@@ -1862,17 +2070,157 @@
 
       const currentRecords = filterRecordsByRange(win.startISO, win.endISO);
       const compareRecords = win.compareMode !== 'none' ? filterRecordsByRange(win.compStartISO, win.compEndISO) : [];
+      const currentExpenses = expensesData.filter(e => e.date >= win.startISO && e.date <= win.endISO);
 
       renderKPIs(win, currentRecords, compareRecords, methodKey);
+      renderCashFlowIndicators(currentRecords, currentExpenses, methodKey);
       renderProjections(win, currentRecords, methodKey);
       renderDailyChart(win, currentRecords, compareRecords, methodKey);
       renderMonthlyChart(win, methodKey);
       renderWeekdayChart(currentRecords, methodKey);
       renderPaymentMethodsChart(win, currentRecords, compareRecords);
+      renderCashFlowVsExpensesChart(win, methodKey);
+      renderExpensesByCategoryChart(currentExpenses);
       renderMethodsBreakdown(currentRecords, compareRecords, methodKey);
       renderMonthlyComparisonTable(win, methodKey);
       renderLedgerTable();
       refreshIcons();
+    }
+
+    function renderCashFlowIndicators(currentRecords, currentExpenses, methodKey) {
+      const cashIn = currentRecords.reduce((acc, r) => acc + getRecordMethodValue(r, methodKey), 0);
+      const expCompany = currentExpenses.filter(e => e.scope === 'empresa').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const expPersonal = currentExpenses.filter(e => e.scope === 'pessoal').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const cashOut = expCompany + expPersonal;
+      const balance = cashIn - cashOut;
+
+      const verdictEl = document.getElementById('cashFlowVerdictBadge');
+      const balEl = document.getElementById('indCashBalance');
+      const balSubEl = document.getElementById('indCashBalanceSub');
+
+      document.getElementById('indCashIn').textContent = formatCurrency(cashIn);
+      document.getElementById('indCashOut').textContent = formatCurrency(cashOut);
+      document.getElementById('indCashOutSplit').textContent = `Emp.: ${formatCurrency(expCompany)} • Pess.: ${formatCurrency(expPersonal)}`;
+
+      balEl.textContent = (balance >= 0 ? '+' : '') + formatCurrency(balance);
+      balEl.className = `text-xl font-bold ${balance > 0 ? 'text-emerald-700' : balance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+
+      if (cashIn === 0 && cashOut === 0) {
+        verdictEl.textContent = 'Sem entradas ou saídas';
+        verdictEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700';
+        balSubEl.textContent = 'Sem movimentação no período';
+      } else if (cashIn >= cashOut) {
+        verdictEl.textContent = 'Entrada MAIOR que a saída';
+        verdictEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        balSubEl.textContent = 'Superávit / sobra no período';
+      } else {
+        verdictEl.textContent = 'Entrada MENOR que a saída';
+        verdictEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        balSubEl.textContent = 'Déficit / gastos acima das entradas';
+      }
+
+      const ratio = cashIn > 0 ? (cashOut / cashIn) * 100 : (cashOut > 0 ? 100 : 0);
+      document.getElementById('indExpenseRatio').textContent = `${ratio.toFixed(1).replace('.', ',')}%`;
+      document.getElementById('indExpenseRatioSub').textContent = cashIn > 0
+        ? `Despesas consomem ${ratio.toFixed(1).replace('.', ',')}% das entradas`
+        : 'Sem entradas para base percentual';
+
+      const catMap = {};
+      currentExpenses.forEach(e => {
+        const c = e.category || 'Outros';
+        catMap[c] = (catMap[c] || 0) + (Number(e.amount) || 0);
+      });
+      const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      if (sortedCats.length > 0 && sortedCats[0][1] > 0) {
+        document.getElementById('indTopExpenseCat').textContent = sortedCats[0][0];
+        document.getElementById('indTopExpenseCatSub').textContent = `${formatCurrency(sortedCats[0][1])} (${cashOut > 0 ? ((sortedCats[0][1] / cashOut) * 100).toFixed(0) : 0}% das saídas)`;
+      } else {
+        document.getElementById('indTopExpenseCat').textContent = '—';
+        document.getElementById('indTopExpenseCatSub').textContent = 'R$ 0,00 no período';
+      }
+    }
+
+    function renderCashFlowVsExpensesChart(win, methodKey) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('chartCashFlowVsExpenses')?.getContext('2d');
+      if (!ctx) return;
+
+      const focusYear = win.start.getFullYear();
+      const salesByMonth = Array(12).fill(0);
+      const expByMonth = Array(12).fill(0);
+
+      salesData.forEach(r => {
+        const dt = parseDateISO(r.date);
+        if (dt.getFullYear() === focusYear) {
+          salesByMonth[dt.getMonth()] += getRecordMethodValue(r, methodKey);
+        }
+      });
+
+      expensesData.forEach(e => {
+        const dt = parseDateISO(e.date);
+        if (dt.getFullYear() === focusYear) {
+          expByMonth[dt.getMonth()] += (Number(e.amount) || 0);
+        }
+      });
+
+      if (charts.cashflow) charts.cashflow.destroy();
+      charts.cashflow = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: MONTH_NAMES_SHORT,
+          datasets: [
+            { label: `Receitas (${focusYear})`, data: salesByMonth, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: `Despesas Pagas (${focusYear})`, data: expByMonth, backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatCurrency(c.parsed.y)}` } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => formatCompactBRL(v) } } }
+        }
+      });
+    }
+
+    function renderExpensesByCategoryChart(currentExpenses) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('chartExpensesByCategory')?.getContext('2d');
+      if (!ctx) return;
+
+      const scoped = expenseChartScope === 'all'
+        ? currentExpenses
+        : currentExpenses.filter(e => e.scope === expenseChartScope);
+
+      const catTotals = {};
+      scoped.forEach(e => {
+        const k = e.category || 'Outros';
+        catTotals[k] = (catTotals[k] || 0) + (Number(e.amount) || 0);
+      });
+
+      const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      const labels = entries.length ? entries.map(e => e[0]) : ['Sem despesas'];
+      const vals = entries.length ? entries.map(e => e[1]) : [0];
+      const palette = ['#e11d48', '#4f46e5', '#f59e0b', '#0ea5e9', '#8b5cf6', '#10b981', '#64748b'];
+
+      if (charts.expCategory) charts.expCategory.destroy();
+      charts.expCategory = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: vals,
+            backgroundColor: labels.map((_, idx) => palette[idx % palette.length]),
+            borderColor: '#fff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '56%',
+          plugins: {
+            legend: { position: 'right' },
+            tooltip: { callbacks: { label: c => `${c.label}: ${formatCurrency(c.parsed)}` } }
+          }
+        }
+      });
     }
 
     function renderKPIs(win, currentRecords, compareRecords, methodKey) {
@@ -2379,20 +2727,34 @@
     }
 
     function exportToExcel() {
-      if (!salesData.length) return showToast('Nenhum lançamento para exportar.', 'info');
       const wb = XLSX.utils.book_new();
-      const rows = [...salesData].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({
-        'Data': formatDateBR(r.date),
-        'Dinheiro (R$)': Number(r.dinheiro || 0),
-        'Débito (R$)': Number(r.debito || 0),
-        'Crédito (R$)': Number(r.credito || 0),
-        'Parcelado (R$)': Number(r.parcelado || 0),
-        'Pix (R$)': Number(r.pix || 0),
-        'Total Bruto (R$)': Number(getRecordTotal(r).toFixed(2)),
-        'Observação': r.notes || ''
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Vendas');
-      XLSX.writeFile(wb, `vendas_loja_${formatDateISO(new Date())}.xlsx`);
+      if (salesData.length) {
+        const rows = [...salesData].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({
+          'Data': formatDateBR(r.date),
+          'Dinheiro (R$)': Number(r.dinheiro || 0),
+          'Débito (R$)': Number(r.debito || 0),
+          'Crédito (R$)': Number(r.credito || 0),
+          'Parcelado (R$)': Number(r.parcelado || 0),
+          'Pix (R$)': Number(r.pix || 0),
+          'Total Bruto (R$)': Number(getRecordTotal(r).toFixed(2)),
+          'Observação': r.notes || ''
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Vendas');
+      }
+      if (expensesData.length) {
+        const expRows = [...expensesData].sort((a, b) => a.date.localeCompare(b.date)).map(e => ({
+          'Data Pagamento': formatDateBR(e.date),
+          'Data Vencimento': formatDateBR(e.dueDate || e.date),
+          'Origem': e.scope === 'empresa' ? 'Empresa' : 'Pessoal',
+          'Forma de Pagamento': e.method || '',
+          'Categoria': e.category || '',
+          'Descrição': e.description || '',
+          'Valor (R$)': Number(e.amount || 0)
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), 'Despesas');
+      }
+      if (!wb.SheetNames.length) return showToast('Nenhum dado para exportar.', 'info');
+      XLSX.writeFile(wb, `relatorio_vendas_despesas_${formatDateISO(new Date())}.xls`);
     }
 
     function exportToCSV() {
@@ -2445,7 +2807,7 @@
               saveData();
             }
             if (Array.isArray(parsed.despesas)) {
-              expensesData = parsed.despesas.sort((a, b) => b.date.localeCompare(a.date));
+              expensesData = parsed.despesas.map(item => ({ dueDate: item.date, ...item })).sort((a, b) => b.date.localeCompare(a.date));
               saveExpensesData();
               renderExpensesTable();
             }
