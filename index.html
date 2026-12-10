@@ -793,11 +793,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label for="concGrossAmount" class="block text-xs font-semibold text-slate-700 mb-1">Valor Bruto (R$) *</label>
-                <input type="number" step="0.01" min="0" id="concGrossAmount" value="0.00" oninput="updateConcPreview()" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold tabular-nums outline-none" />
+                <input type="number" step="0.01" min="0" id="concGrossAmount" value="0.00" oninput="updateConcPreview()" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
               </div>
               <div>
                 <label for="concFeeRate" class="block text-xs font-semibold text-slate-700 mb-1">Taxa Aplicada (%)</label>
-                <input type="number" step="0.01" min="0" id="concFeeRate" value="0.00" oninput="updateConcPreview()" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold tabular-nums outline-none" />
+                <input type="number" step="0.01" min="0" id="concFeeRate" value="0.00" oninput="updateConcPreview()" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums outline-none" />
               </div>
               <div>
                 <label for="concStatus" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
@@ -1020,7 +1020,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label for="expScope" class="block text-xs font-semibold text-slate-700 mb-1">Origem / Tipo *</label>
-                <select id="expScope" onchange="updateExpenseCategoryOptions()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-800 outline-none">
+                <select id="expScope" onchange="updateExpenseCategoryOptions(); renderCategoryManagerChips();" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-800 outline-none">
                   <option value="empresa">🏢 Empresa</option>
                   <option value="pessoal">👤 Pessoal</option>
                 </select>
@@ -1040,13 +1040,32 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label for="expCategory" class="block text-xs font-semibold text-slate-700 mb-1">Categoria *</label>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="expCategory" class="block text-xs font-semibold text-slate-700">Categoria *</label>
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="promptAddExpenseCategory()" title="Inserir nova categoria" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold cursor-pointer">+ Nova</button>
+                    <button type="button" onclick="removeSelectedExpenseCategory()" title="Remover categoria selecionada" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">× Remover</button>
+                  </div>
+                </div>
                 <select id="expCategory" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none"></select>
               </div>
               <div>
                 <label for="expAmount" class="block text-xs font-semibold text-slate-700 mb-1">Valor Pago (R$) *</label>
-                <input type="number" step="0.01" min="0.01" id="expAmount" value="0.00" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold tabular-nums text-slate-900 outline-none" />
+                <input type="number" step="0.01" min="0.01" id="expAmount" value="0.00" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold tabular-nums text-slate-900 outline-none" />
               </div>
+            </div>
+
+            <!-- GERENCIADOR RÁPIDO DE ITENS DA CATEGORIA (INSERIR E REMOVER) -->
+            <div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="catManagerTitle" class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Itens da Categoria (Empresa)</span>
+                <button type="button" onclick="resetExpenseCategoriesDefault()" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Restaurar padrão</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="text" id="newCategoryInput" onkeydown="if(event.key==='Enter'){event.preventDefault();addExpenseCategoryFromInput();}" placeholder="Ex.: IPTU, Aluguel, Salários, Taxas, Pagto Fornecedor..." class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none" />
+                <button type="button" onclick="addExpenseCategoryFromInput()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">+ Inserir</button>
+              </div>
+              <div id="categoryChipsList" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5"></div>
             </div>
 
             <div>
@@ -1307,8 +1326,10 @@
     };
     const FIREBASE_PATH = "dashvendas/registros";
     const FIREBASE_EXPENSES_PATH = "dashvendas/despesas";
+    const FIREBASE_CATEGORIES_PATH = "dashvendas/categorias_despesas";
     const STORAGE_KEY = 'dashvendas_vendaspro_v1';
     const EXPENSES_STORAGE_KEY = 'dashvendas_expenses_v1';
+    const CATEGORIES_STORAGE_KEY = 'dashvendas_expense_categories_v1';
 
     const PAYMENT_METHODS = [
       { key: 'dinheiro', label: 'Dinheiro', color: '#10b981' },
@@ -1319,9 +1340,35 @@
     ];
 
     const CARD_BRANDS = ['Visa', 'Mastercard', 'Elo', 'Amex', 'Hipercard', 'Outras / Sem Bandeira'];
-    const EXPENSE_CATEGORIES = {
-      empresa: ['Mercadoria / Fornecedores', 'Operacional / Logística', 'Manutenção / Limpeza', 'Energia / Água / Internet', 'Impostos / Taxas / Contabilidade', 'Outros Empresa'],
-      pessoal: ['Alimentação / Mercado', 'Moradia / Contas Casa', 'Saúde / Farmácia', 'Transporte / Combustível', 'Lazer / Família', 'Outros Pessoal']
+    const DEFAULT_EXPENSE_CATEGORIES = {
+      empresa: [
+        'Pagto Fornecedor',
+        'Aluguel',
+        'Salários',
+        'IPTU',
+        'Taxas',
+        'Mercadoria / Fornecedores',
+        'Operacional / Logística',
+        'Manutenção / Limpeza',
+        'Energia / Água / Internet',
+        'Impostos / Contabilidade',
+        'Outros Empresa'
+      ],
+      pessoal: [
+        'Aluguel / Moradia',
+        'IPTU / Condomínio',
+        'Alimentação / Mercado',
+        'Saúde / Farmácia',
+        'Transporte / Combustível',
+        'Taxas / Bancos',
+        'Lazer / Família',
+        'Outros Pessoal'
+      ]
+    };
+
+    let expenseCategories = {
+      empresa: [...DEFAULT_EXPENSE_CATEGORIES.empresa],
+      pessoal: [...DEFAULT_EXPENSE_CATEGORIES.pessoal]
     };
 
     const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -1336,6 +1383,7 @@
     let expenseChartScope = 'all';
     let cloudDbRef = null;
     let cloudExpensesRef = null;
+    let cloudCategoriesRef = null;
     let cloudConnected = false;
     const charts = { daily: null, monthly: null, weekday: null, methods: null, cashflow: null, expCategory: null };
 
@@ -1609,6 +1657,19 @@
       } catch (e) {
         expensesData = [];
       }
+
+      try {
+        const catRaw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+        if (catRaw) {
+          const catParsed = JSON.parse(catRaw);
+          if (catParsed && Array.isArray(catParsed.empresa) && Array.isArray(catParsed.pessoal)) {
+            expenseCategories = {
+              empresa: catParsed.empresa.filter(Boolean),
+              pessoal: catParsed.pessoal.filter(Boolean)
+            };
+          }
+        }
+      } catch (e) {}
     }
 
     function saveData() {
@@ -1643,6 +1704,15 @@
       }
     }
 
+    function saveCategoriesData() {
+      try {
+        localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(expenseCategories));
+      } catch (e) {}
+      if (cloudCategoriesRef) {
+        cloudCategoriesRef.set(expenseCategories).catch(() => {});
+      }
+    }
+
     function initFirebaseIfConfigured() {
       if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL || typeof firebase === 'undefined') {
         cloudConnected = false;
@@ -1655,6 +1725,7 @@
         }
         cloudDbRef = firebase.database().ref(FIREBASE_PATH);
         cloudExpensesRef = firebase.database().ref(FIREBASE_EXPENSES_PATH);
+        cloudCategoriesRef = firebase.database().ref(FIREBASE_CATEGORIES_PATH);
 
         cloudDbRef.on('value', (snapshot) => {
           cloudConnected = true;
@@ -1683,6 +1754,21 @@
             } catch (e) {}
             renderExpensesTable();
             renderAll();
+          }
+        }, () => {});
+
+        cloudCategoriesRef.on('value', (snapshot) => {
+          const val = snapshot.val();
+          if (val && Array.isArray(val.empresa) && Array.isArray(val.pessoal)) {
+            expenseCategories = {
+              empresa: val.empresa.filter(Boolean),
+              pessoal: val.pessoal.filter(Boolean)
+            };
+            try {
+              localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(expenseCategories));
+            } catch (e) {}
+            updateExpenseCategoryOptions(document.getElementById('expCategory')?.value || '');
+            renderCategoryManagerChips();
           }
         }, () => {});
       } catch (err) {
@@ -1722,12 +1808,13 @@
       refreshIcons();
     }
 
-    // DESPESAS PAGAS NO DIA (EMPRESA E PESSOAIS)
+    // DESPESAS PAGAS NO DIA (EMPRESA E PESSOAIS) + CATEGORIAS DINÂMICAS
     function initExpensesTab() {
       const todayISO = formatDateISO(new Date());
       if (!document.getElementById('expDate').value) document.getElementById('expDate').value = todayISO;
       if (!document.getElementById('expDueDate').value) document.getElementById('expDueDate').value = todayISO;
       updateExpenseCategoryOptions();
+      renderCategoryManagerChips();
       renderExpensesTable();
     }
 
@@ -1735,8 +1822,113 @@
       const scope = document.getElementById('expScope')?.value || 'empresa';
       const sel = document.getElementById('expCategory');
       if (!sel) return;
-      const cats = EXPENSE_CATEGORIES[scope] || EXPENSE_CATEGORIES.empresa;
-      sel.innerHTML = cats.map(c => `<option value="${c}" ${c === selectedCat ? 'selected' : ''}>${c}</option>`).join('');
+      const cats = expenseCategories[scope] || DEFAULT_EXPENSE_CATEGORIES[scope] || [];
+      if (!cats.length) {
+        sel.innerHTML = '<option value="Geral">Geral</option>';
+        return;
+      }
+      const chosen = selectedCat && cats.includes(selectedCat) ? selectedCat : cats[0];
+      sel.innerHTML = cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}" ${c === chosen ? 'selected' : ''}>${c}</option>`).join('');
+    }
+
+    function renderCategoryManagerChips() {
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      const titleEl = document.getElementById('catManagerTitle');
+      const listEl = document.getElementById('categoryChipsList');
+      if (!listEl) return;
+      if (titleEl) {
+        titleEl.textContent = `Itens da Categoria (${scope === 'empresa' ? 'Empresa' : 'Pessoal'})`;
+      }
+      const cats = expenseCategories[scope] || [];
+      const currentSelected = document.getElementById('expCategory')?.value || '';
+
+      listEl.innerHTML = cats.map(cat => {
+        const isSel = cat === currentSelected;
+        const safeAttr = cat.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${isSel ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+            <button type="button" onclick="selectCategoryFromChip('${safeAttr}')" class="cursor-pointer">${cat}</button>
+            <button type="button" onclick="deleteExpenseCategory('${safeAttr}')" title="Remover categoria" class="ml-0.5 font-bold hover:text-rose-300 cursor-pointer">×</button>
+          </span>
+        `;
+      }).join('');
+    }
+
+    function selectCategoryFromChip(catName) {
+      const sel = document.getElementById('expCategory');
+      if (sel) {
+        sel.value = catName;
+        renderCategoryManagerChips();
+      }
+    }
+
+    function addExpenseCategoryItem(rawName) {
+      const clean = String(rawName || '').trim();
+      if (!clean) {
+        showToast('Digite o nome da categoria para inserir.', 'info');
+        return;
+      }
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      const list = expenseCategories[scope] || [];
+      const exists = list.some(c => c.toLowerCase() === clean.toLowerCase());
+      if (exists) {
+        const matched = list.find(c => c.toLowerCase() === clean.toLowerCase()) || clean;
+        updateExpenseCategoryOptions(matched);
+        renderCategoryManagerChips();
+        showToast(`Categoria "${matched}" já existe e foi selecionada.`, 'info');
+        return;
+      }
+      list.unshift(clean);
+      expenseCategories[scope] = list;
+      saveCategoriesData();
+      updateExpenseCategoryOptions(clean);
+      renderCategoryManagerChips();
+      showToast(`Categoria "${clean}" inserida em ${scope === 'empresa' ? 'Empresa' : 'Pessoal'}!`, 'success');
+    }
+
+    function addExpenseCategoryFromInput() {
+      const input = document.getElementById('newCategoryInput');
+      if (!input) return;
+      addExpenseCategoryItem(input.value);
+      input.value = '';
+      input.focus();
+    }
+
+    function promptAddExpenseCategory() {
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      const typed = prompt(`Inserir nova categoria em ${scope === 'empresa' ? 'Empresa' : 'Pessoal'} (ex.: IPTU, Aluguel, Salários, Taxas, Pagto Fornecedor):`);
+      if (typed !== null) addExpenseCategoryItem(typed);
+    }
+
+    function deleteExpenseCategory(catName) {
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      const list = expenseCategories[scope] || [];
+      if (list.length <= 1) {
+        showToast('Mantenha ao menos uma categoria.', 'info');
+        return;
+      }
+      if (!confirm(`Remover a categoria "${catName}" de ${scope === 'empresa' ? 'Empresa' : 'Pessoal'}?`)) return;
+      expenseCategories[scope] = list.filter(c => c !== catName);
+      saveCategoriesData();
+      updateExpenseCategoryOptions();
+      renderCategoryManagerChips();
+      showToast(`Categoria "${catName}" removida.`, 'info');
+    }
+
+    function removeSelectedExpenseCategory() {
+      const sel = document.getElementById('expCategory');
+      if (!sel || !sel.value) return;
+      deleteExpenseCategory(sel.value);
+    }
+
+    function resetExpenseCategoriesDefault() {
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      if (!confirm(`Restaurar categorias padrão de ${scope === 'empresa' ? 'Empresa' : 'Pessoal'}?`)) return;
+      expenseCategories[scope] = [...DEFAULT_EXPENSE_CATEGORIES[scope]];
+      saveCategoriesData();
+      updateExpenseCategoryOptions();
+      renderCategoryManagerChips();
+      showToast('Categorias padrão restauradas.', 'success');
     }
 
     function handleExpenseSubmit(event) {
@@ -1792,7 +1984,12 @@
       document.getElementById('expDate').value = exp.date;
       document.getElementById('expDueDate').value = exp.dueDate || exp.date;
       document.getElementById('expScope').value = exp.scope || 'empresa';
+      if (exp.category && !(expenseCategories[exp.scope || 'empresa'] || []).includes(exp.category)) {
+        expenseCategories[exp.scope || 'empresa'].unshift(exp.category);
+        saveCategoriesData();
+      }
       updateExpenseCategoryOptions(exp.category || '');
+      renderCategoryManagerChips();
       document.getElementById('expMethod').value = exp.method || 'Boleto';
       document.getElementById('expAmount').value = Number(exp.amount || 0).toFixed(2);
       document.getElementById('expDescription').value = exp.description || '';
@@ -2780,7 +2977,7 @@
     }
 
     function exportBackupJSON() {
-      const payload = { vendas: salesData, despesas: expensesData };
+      const payload = { vendas: salesData, despesas: expensesData, categorias_despesas: expenseCategories };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2810,6 +3007,12 @@
               expensesData = parsed.despesas.map(item => ({ dueDate: item.date, ...item })).sort((a, b) => b.date.localeCompare(a.date));
               saveExpensesData();
               renderExpensesTable();
+            }
+            if (parsed.categorias_despesas && Array.isArray(parsed.categorias_despesas.empresa) && Array.isArray(parsed.categorias_despesas.pessoal)) {
+              expenseCategories = parsed.categorias_despesas;
+              saveCategoriesData();
+              updateExpenseCategoryOptions();
+              renderCategoryManagerChips();
             }
             renderAll();
             showToast('Backup restaurado com sucesso!', 'success');
@@ -3701,25 +3904,24 @@
         pix: 'Pix',
         dinheiro: 'Dinheiro'
       };
-
       tbody.innerHTML = rows.map(r => {
         const isConc = r.status === 'conciliado';
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${formatDateBR(r.date)}</td>
-            <td class="px-3 py-2.5 text-slate-700 font-medium">${r.providerName}</td>
-            <td class="px-3 py-2.5 text-slate-700 font-semibold">${r.brand || 'Outras / Sem Bandeira'}</td>
-            <td class="px-3 py-2.5 text-slate-600">${methodLabelMap[r.method] || r.method}</td>
-            <td class="px-3 py-2.5 text-right font-semibold text-slate-900">${formatCurrency(r.gross)}</td>
-            <td class="px-3 py-2.5 text-right text-slate-600">${Number(r.rate || 0).toFixed(2).replace('.', ',')}%</td>
-            <td class="px-3 py-2.5 text-right text-rose-600">-${formatCurrency(r.feeAmount)}</td>
-            <td class="px-3 py-2.5 text-right font-bold text-emerald-700">${formatCurrency(r.netAmount)}</td>
-            <td class="px-3 py-2.5 text-center">
+            <td class="px-3 py-2 whitespace-nowrap font-medium text-slate-800">${formatDateBR(r.date)}</td>
+            <td class="px-3 py-2 font-semibold text-slate-800">${r.providerName}</td>
+            <td class="px-3 py-2 text-slate-700 whitespace-nowrap">${r.brand || 'Outras / Sem Bandeira'}</td>
+            <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${methodLabelMap[r.method] || r.method}</td>
+            <td class="px-3 py-2 text-right font-semibold text-slate-900">${formatCurrency(r.gross)}</td>
+            <td class="px-3 py-2 text-right text-slate-600">${Number(r.rate || 0).toFixed(2).replace('.', ',')}%</td>
+            <td class="px-3 py-2 text-right text-rose-600">-${formatCurrency(r.feeAmount)}</td>
+            <td class="px-3 py-2 text-right font-bold text-emerald-700">${formatCurrency(r.netAmount)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">
               <button type="button" onclick="toggleReconciliationStatus('${r.id}')" class="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${isConc ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
                 ${isConc ? 'Conciliado' : 'Pendente'}
               </button>
             </td>
-            <td class="px-3 py-2.5 text-center no-print">
+            <td class="px-3 py-2 text-center whitespace-nowrap no-print">
               <button type="button" onclick="deleteReconciliationEntry('${r.id}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </td>
           </tr>
@@ -3731,7 +3933,7 @@
     function exportReconciliationCSV() {
       const rows = getFilteredReconciliationEntries();
       if (!rows.length) {
-        showToast('Nenhum registro no relatório para exportar.', 'info');
+        showToast('Nenhum lançamento de conciliação para exportar.', 'info');
         return;
       }
       const header = 'Data;Operadora_Banco;Bandeira;Modalidade;Bruto;Taxa_Pct;Desconto;Liquido;Status;Observacao';
@@ -3748,23 +3950,21 @@
         '"' + String(r.notes || '').replace(/"/g, '""') + '"'
       ].join(';'));
       const bom = String.fromCharCode(0xFEFF);
-      const csvContent = bom + header + String.fromCharCode(10) + lines.join(String.fromCharCode(10));
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([bom + header + String.fromCharCode(10) + lines.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'conciliacao_liquido_' + formatDateISO(new Date()) + '.csv';
+      a.download = 'conciliacao_bruto_liquido_' + formatDateISO(new Date()) + '.csv';
       a.click();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
       loadInitialData();
+      loadConciliacaoData();
       initFilterDefaults();
       renderAll();
-      initFirebaseIfConfigured();
-      loadConciliacaoData();
-      initExpensesTab();
-      initSecurityGuard();
       renderStagingTable();
+      initFirebaseIfConfigured();
+      initSecurityGuard();
       refreshIcons();
     });
   </script>
