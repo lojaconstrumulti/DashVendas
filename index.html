@@ -20,6 +20,10 @@
   <!-- SheetJS (XLSX) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
+  <!-- html2canvas & jsPDF para exportação fiel em PDF Paisagem -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
   <!-- Ícones Lucide -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
@@ -40,16 +44,39 @@
   </script>
 
   <style>
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background-color: #f1f5f9;
       color: #0f172a;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .pdf-export-mode main {
+      max-width: none !important;
+      width: 100% !important;
+      padding: 8px 12px !important;
+    }
+    .pdf-export-mode .no-print {
+      display: none !important;
+    }
     @media print {
-      body { background: #ffffff !important; }
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       .no-print { display: none !important; }
-      .print-break-inside-avoid { break-inside: avoid; }
+      .print-break-inside-avoid, tr, section > div {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
     }
   </style>
 </head>
@@ -97,7 +124,7 @@
       </div>
 
       <!-- NAVEGAÇÃO EM ABAS -->
-      <nav class="grid grid-cols-3 gap-2">
+      <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <button id="tab-dashboard" type="button" onclick="switchTab('dashboard')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer">
           <i data-lucide="layout-grid" class="w-4 h-4"></i>
           <span>Dashboard</span>
@@ -110,12 +137,45 @@
           <i data-lucide="landmark" class="w-4 h-4"></i>
           <span>Conciliação &amp; Taxas</span>
         </button>
+        <button id="tab-despesas" type="button" onclick="switchTab('despesas')" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>Despesas</span>
+        </button>
       </nav>
     </div>
   </header>
 
   <!-- CONTEÚDO PRINCIPAL -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+  <main id="reportExportRoot" class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- CABEÇALHO EXCLUSIVO DO RELATÓRIO PDF (VISÍVEL NA EXPORTAÇÃO) -->
+    <div id="pdfReportHeader" class="hidden bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <div id="pdfReportTitle" class="text-base font-bold tracking-tight">VendasPro Analytics — Relatório Gerencial (Paisagem)</div>
+          <div id="pdfReportMeta" class="text-xs text-slate-300 mt-0.5">Período e filtros aplicados</div>
+        </div>
+        <div id="pdfReportGeneratedAt" class="text-xs text-slate-300 text-right tabular-nums"></div>
+      </div>
+      <div id="pdfConsolidatedSummaryStrip" class="hidden grid-cols-4 gap-3 pt-2 border-t border-slate-800 text-xs tabular-nums">
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Faturamento Bruto</div>
+          <div id="pdfSumSales" class="text-sm font-bold text-white mt-0.5">R$ 0,00</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Conciliação Líquida</div>
+          <div id="pdfSumReconNet" class="text-sm font-bold text-emerald-400 mt-0.5">R$ 0,00</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Despesas Empresa</div>
+          <div id="pdfSumExpCompany" class="text-sm font-bold text-indigo-300 mt-0.5">R$ 0,00</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-slate-400">Despesas Pessoais</div>
+          <div id="pdfSumExpPersonal" class="text-sm font-bold text-amber-300 mt-0.5">R$ 0,00</div>
+        </div>
+      </div>
+    </div>
 
     <!-- BANNER DE BASE VAZIA -->
     <div id="emptyStateBox" class="hidden bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-sm no-print">
@@ -177,18 +237,22 @@
 
           <div>
             <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Relatórios</span>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="exportToExcel()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button type="button" onclick="exportToExcel()" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                 <span>Excel</span>
               </button>
-              <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
-                <i data-lucide="file-down" class="w-4 h-4"></i>
+              <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
                 <span>CSV</span>
               </button>
-              <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
-                <i data-lucide="printer" class="w-4 h-4"></i>
-                <span>PDF</span>
+              <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer" title="Exportar PDF da aba atual em paisagem">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                <span>PDF Aba</span>
+              </button>
+              <button type="button" onclick="exportLandscapePDF('consolidated')" class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl text-xs font-semibold bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 transition cursor-pointer" title="Exportar PDF consolidado (Dashboard + Conciliação + Despesas) em paisagem">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                <span>PDF Geral</span>
               </button>
             </div>
           </div>
@@ -228,7 +292,7 @@
       </div>
 
       <!-- KPIs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 print-break-inside-avoid">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
           <div class="flex items-center justify-between text-slate-500 mb-2">
             <span class="text-xs font-semibold uppercase tracking-wider">Faturamento Bruto</span>
@@ -279,7 +343,7 @@
       </div>
 
       <!-- BLOCO DE PROJEÇÃO -->
-      <div id="projectionSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+      <div id="projectionSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4 print-break-inside-avoid">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-slate-900">Projeção de Vendas (Ritmo Atual)</h2>
@@ -320,7 +384,7 @@
 
       <!-- GRÁFICOS (2x2) -->
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Desempenho Diário Comparativo</h2>
@@ -334,7 +398,7 @@
           <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartDailyComparison"></canvas></div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (12 Meses)</h2>
@@ -345,7 +409,7 @@
           <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartMonthlyComparison"></canvas></div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Performance por Dia da Semana</h2>
@@ -359,7 +423,7 @@
           <div class="relative h-56 sm:h-64 lg:h-72 w-full flex-1"><canvas id="chartWeekdayPerformance"></canvas></div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col print-break-inside-avoid">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Desempenho por Modalidade de Venda</h2>
@@ -375,7 +439,7 @@
       </div>
 
       <!-- DETALHAMENTO POR MODALIDADE -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h2 class="text-base font-bold text-slate-900">Detalhamento por Modalidade de Pagamento</h2>
@@ -405,7 +469,7 @@
       </div>
 
       <!-- TABELA MENSAL -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 print-break-inside-avoid">
         <div class="mb-4">
           <h2 class="text-base font-bold text-slate-900">Comparativo Mensal (Mês a Mês)</h2>
           <p id="monthlyTableSubtitle" class="text-xs text-slate-500 mt-0.5">Visão consolidada por mês</p>
@@ -432,7 +496,7 @@
     <!-- ABA 2: LANÇAR & HISTÓRICO -->
     <section id="view-lancamentos" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 no-print">
           <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
             <div>
               <h2 id="inlineFormTitle" class="text-base font-bold text-slate-900">Lançar Vendas do Dia</h2>
@@ -496,13 +560,17 @@
           </form>
         </div>
 
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 print-break-inside-avoid">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-slate-900">Histórico de Lançamentos</h2>
               <p id="ledgerCountLabel" class="text-xs text-slate-500 mt-0.5">0 registros encontrados</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                <span>PDF Paisagem</span>
+              </button>
               <input type="text" id="ledgerSearchInput" oninput="renderLedgerTable()" placeholder="Buscar data ou obs..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none w-44" />
               <input type="month" id="ledgerMonthFilter" onchange="renderLedgerTable()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none" />
             </div>
@@ -519,7 +587,7 @@
                   <th class="px-3 py-3 text-right">Parcelado</th>
                   <th class="px-3 py-3 text-right">Pix</th>
                   <th class="px-3.5 py-3 text-right font-bold text-slate-700">Total Bruto</th>
-                  <th class="px-3 py-3 text-center">Ações</th>
+                  <th class="px-3 py-3 text-center no-print">Ações</th>
                 </tr>
               </thead>
               <tbody id="ledgerTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
@@ -529,13 +597,13 @@
       </div>
 
       <!-- TABELA DE IMPUTAÇÃO DE DADOS PARA UPLOAD -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 no-print">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">Tabela de Imputação para Upload (Histórico em Lote)</h2>
             <p class="text-xs text-slate-500 mt-0.5">Cole linhas do Excel/planilha (Data, Dinheiro, Débito, Crédito, Parcelado, Pix, Obs), baixe o modelo ou envie arquivo CSV/XLSX/JSON</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2 no-print">
+          <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="downloadImportTemplateCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
               <span>Baixar Modelo CSV</span>
@@ -597,7 +665,7 @@
     <!-- ABA 3: CONCILIAÇÃO BANCÁRIA, OPERADORAS E TAXAS -->
     <section id="view-conciliacao" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 no-print">
           <div class="border-b border-slate-100 pb-3.5">
             <h2 class="text-base font-bold text-slate-900">Lançamento Bruto x Líquido</h2>
             <p class="text-xs text-slate-500 mt-0.5">Selecione operadora/banco, bandeira, modalidade (inclusive 2x a 4x) e valor bruto para calcular o líquido</p>
@@ -682,13 +750,13 @@
           </form>
         </div>
 
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 print-break-inside-avoid">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
             <div>
               <h2 class="text-base font-bold text-slate-900">Tabela de Taxas por Operadora / Banco e Bandeira</h2>
               <p class="text-xs text-slate-500 mt-0.5">Configure as taxas (%) de débito, crédito, parcelado (2x, 3x e 4x), pix e dinheiro</p>
             </div>
-            <button type="button" onclick="addProviderRule()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
+            <button type="button" onclick="addProviderRule()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer no-print">
               + Nova Operadora / Banco
             </button>
           </div>
@@ -706,7 +774,7 @@
                   <th class="px-2 py-2.5 text-right">4x %</th>
                   <th class="px-2 py-2.5 text-right">Pix %</th>
                   <th class="px-2 py-2.5 text-right">Dinheiro %</th>
-                  <th class="px-2 py-2.5 text-center">Ação</th>
+                  <th class="px-2 py-2.5 text-center no-print">Ação</th>
                 </tr>
               </thead>
               <tbody id="providerRatesTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
@@ -716,13 +784,17 @@
       </div>
 
       <!-- RELATÓRIO DE CONCILIAÇÃO -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 print-break-inside-avoid">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">Relatório de Conciliação (Bruto, Taxas e Líquido)</h2>
             <p class="text-xs text-slate-500 mt-0.5">Filtre por data, bandeira, modalidade (2x a 4x) e operadora/banco para conferir recebimentos líquidos</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
+            <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+              <span>PDF Paisagem</span>
+            </button>
             <button type="button" onclick="exportReconciliationCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">
               <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
               <span>Exportar Conciliação CSV</span>
@@ -730,7 +802,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 no-print">
           <div>
             <label for="repStartDate" class="block text-xs font-semibold text-slate-600 mb-1">Data Inicial</label>
             <input type="date" id="repStartDate" onchange="renderReconciliationReport()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 outline-none" />
@@ -799,11 +871,148 @@
                 <th class="px-3 py-2.5 text-right">Desconto</th>
                 <th class="px-3 py-2.5 text-right">Líquido</th>
                 <th class="px-3 py-2.5 text-center">Status</th>
-                <th class="px-3 py-2.5 text-center">Ação</th>
+                <th class="px-3 py-2.5 text-center no-print">Ação</th>
               </tr>
             </thead>
             <tbody id="reconciliationReportBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: DESPESAS DIÁRIAS (EMPRESA E PESSOAIS) -->
+    <section id="view-despesas" class="hidden space-y-6">
+      <!-- RESUMO DE DESPESAS -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums print-break-inside-avoid">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Despesas Filtradas (Total)</span>
+            <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="receipt" class="w-4 h-4"></i></span>
+          </div>
+          <div id="expTotalFiltered" class="text-2xl font-bold text-slate-900">R$ 0,00</div>
+          <div id="expCountSub" class="mt-1.5 text-xs text-slate-500">0 lançamentos no filtro atual</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Despesas da Empresa</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="building-2" class="w-4 h-4"></i></span>
+          </div>
+          <div id="expCompanyTotal" class="text-2xl font-bold text-indigo-700">R$ 0,00</div>
+          <div class="mt-1.5 text-xs text-slate-500">Custos e saídas operacionais / loja</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Despesas Pessoais</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="user" class="w-4 h-4"></i></span>
+          </div>
+          <div id="expPersonalTotal" class="text-2xl font-bold text-amber-700">R$ 0,00</div>
+          <div class="mt-1.5 text-xs text-slate-500">Gastos particulares / retirada pessoal</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- FORMULÁRIO DE DESPESA DIÁRIA -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 no-print">
+          <div class="border-b border-slate-100 pb-3.5">
+            <h2 class="text-base font-bold text-slate-900">Lançar Despesa Diária</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Registre saídas diárias separando o que é da empresa e o que é pessoal</p>
+          </div>
+
+          <form id="expenseForm" onsubmit="handleExpenseSubmit(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="expDate" class="block text-xs font-semibold text-slate-700 mb-1">Data da Despesa *</label>
+                <input type="date" id="expDate" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 outline-none" />
+              </div>
+              <div>
+                <label for="expScope" class="block text-xs font-semibold text-slate-700 mb-1">Origem / Tipo *</label>
+                <select id="expScope" onchange="updateExpenseCategoryOptions()" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-800 outline-none">
+                  <option value="empresa">🏢 Empresa</option>
+                  <option value="pessoal">👤 Pessoal</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="expCategory" class="block text-xs font-semibold text-slate-700 mb-1">Categoria *</label>
+                <select id="expCategory" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none"></select>
+              </div>
+              <div>
+                <label for="expMethod" class="block text-xs font-semibold text-slate-700 mb-1">Forma de Pagamento</label>
+                <select id="expMethod" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none">
+                  <option value="Pix">Pix</option>
+                  <option value="Dinheiro">Dinheiro</option>
+                  <option value="Cartão Débito">Cartão Débito</option>
+                  <option value="Cartão Crédito">Cartão Crédito</option>
+                  <option value="Boleto / Transferência">Boleto / Transferência</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="expAmount" class="block text-xs font-semibold text-slate-700 mb-1">Valor (R$) *</label>
+                <input type="number" step="0.01" min="0.01" id="expAmount" value="0.00" onfocus="this.select()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold tabular-nums text-slate-900 outline-none" />
+              </div>
+              <div>
+                <label for="expDescription" class="block text-xs font-semibold text-slate-700 mb-1">Descrição / Observação *</label>
+                <input type="text" id="expDescription" required placeholder="Ex.: Material limpeza, combustível..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+              Salvar Despesa Diária
+            </button>
+          </form>
+        </div>
+
+        <!-- HISTÓRICO DE DESPESAS -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 print-break-inside-avoid">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Histórico de Despesas Diárias</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Acompanhe lançamentos da empresa e pessoais com filtros rápidos</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <button type="button" onclick="exportLandscapePDF('current')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                <span>PDF Paisagem</span>
+              </button>
+              <button type="button" onclick="exportExpensesCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">
+                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                <span>Exportar Despesas CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 no-print">
+            <select id="expScopeFilter" onchange="renderExpensesTable()" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-800 outline-none">
+              <option value="all">Todas (Empresa + Pessoal)</option>
+              <option value="empresa">Somente Empresa</option>
+              <option value="pessoal">Somente Pessoal</option>
+            </select>
+            <input type="month" id="expMonthFilter" onchange="renderExpensesTable()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 outline-none" />
+            <input type="text" id="expSearchInput" oninput="renderExpensesTable()" placeholder="Buscar categoria ou descrição..." class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 outline-none" />
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-3 py-2.5 text-left">Data</th>
+                  <th class="px-3 py-2.5 text-left">Tipo</th>
+                  <th class="px-3 py-2.5 text-left">Categoria / Descrição</th>
+                  <th class="px-3 py-2.5 text-left">Pagamento</th>
+                  <th class="px-3 py-2.5 text-right">Valor</th>
+                  <th class="px-3 py-2.5 text-center no-print">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="expensesTableBody" class="divide-y divide-slate-100 bg-white tabular-nums"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -977,7 +1186,9 @@
       appId: "1:594402008987:web:c0c0e40c7d165023770b3e"
     };
     const FIREBASE_PATH = "dashvendas/registros";
+    const FIREBASE_EXPENSES_PATH = "dashvendas/despesas";
     const STORAGE_KEY = 'dashvendas_vendaspro_v1';
+    const EXPENSES_STORAGE_KEY = 'dashvendas_expenses_v1';
 
     const PAYMENT_METHODS = [
       { key: 'dinheiro', label: 'Dinheiro', color: '#10b981' },
@@ -988,17 +1199,192 @@
     ];
 
     const CARD_BRANDS = ['Visa', 'Mastercard', 'Elo', 'Amex', 'Hipercard', 'Outras / Sem Bandeira'];
+    const EXPENSE_CATEGORIES = {
+      empresa: ['Mercadoria / Fornecedores', 'Operacional / Logística', 'Manutenção / Limpeza', 'Energia / Água / Internet', 'Impostos / Taxas / Contabilidade', 'Outros Empresa'],
+      pessoal: ['Alimentação / Mercado', 'Moradia / Contas Casa', 'Saúde / Farmácia', 'Transporte / Combustível', 'Lazer / Família', 'Outros Pessoal']
+    };
+
     const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     const MONTH_NAMES_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
     const WEEKDAY_NAMES_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
     let salesData = [];
+    let expensesData = [];
     let dailyChartMode = 'day';
     let weekdayChartMode = 'total';
     let methodChartMode = 'compare';
     let cloudDbRef = null;
+    let cloudExpensesRef = null;
     let cloudConnected = false;
     const charts = { daily: null, monthly: null, weekday: null, methods: null };
+
+    function updateConsolidatedSummaryStrip(win) {
+      const strip = document.getElementById('pdfConsolidatedSummaryStrip');
+      if (!strip) return;
+      strip.classList.remove('hidden');
+      strip.classList.add('grid');
+
+      const salesInWin = win ? filterRecordsByRange(win.startISO, win.endISO) : salesData;
+      const totalSales = salesInWin.reduce((acc, r) => acc + getRecordTotal(r), 0);
+
+      const reconInWin = win
+        ? reconciliationEntries.filter(r => r.date >= win.startISO && r.date <= win.endISO)
+        : reconciliationEntries;
+      const totalReconNet = reconInWin.reduce((acc, r) => acc + (Number(r.netAmount) || 0), 0);
+
+      const expInWin = win
+        ? expensesData.filter(e => e.date >= win.startISO && e.date <= win.endISO)
+        : expensesData;
+      const totalCompany = expInWin.filter(e => e.scope === 'empresa').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const totalPersonal = expInWin.filter(e => e.scope === 'pessoal').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+
+      document.getElementById('pdfSumSales').textContent = formatCurrency(totalSales);
+      document.getElementById('pdfSumReconNet').textContent = formatCurrency(totalReconNet);
+      document.getElementById('pdfSumExpCompany').textContent = formatCurrency(totalCompany);
+      document.getElementById('pdfSumExpPersonal').textContent = formatCurrency(totalPersonal);
+    }
+
+    // EXPORTAÇÃO PDF EM FORMATO PAISAGEM (ABA ATUAL OU CONSOLIDADO MULTI-ABAS)
+    async function exportLandscapePDF(mode = 'current') {
+      const isConsolidated = mode === 'consolidated';
+      const rootEl = document.getElementById('reportExportRoot');
+      const headerEl = document.getElementById('pdfReportHeader');
+      const titleEl = document.getElementById('pdfReportTitle');
+      const metaEl = document.getElementById('pdfReportMeta');
+      const genEl = document.getElementById('pdfReportGeneratedAt');
+      const stripEl = document.getElementById('pdfConsolidatedSummaryStrip');
+
+      if (!rootEl) {
+        window.print();
+        return;
+      }
+
+      const win = typeof getPeriodWindows === 'function' ? getPeriodWindows() : null;
+      const viewDash = document.getElementById('view-dashboard');
+      const viewLanc = document.getElementById('view-lancamentos');
+      const viewConc = document.getElementById('view-conciliacao');
+      const viewExp = document.getElementById('view-despesas');
+
+      const prevStates = {
+        dashHidden: viewDash ? viewDash.classList.contains('hidden') : false,
+        lancHidden: viewLanc ? viewLanc.classList.contains('hidden') : true,
+        concHidden: viewConc ? viewConc.classList.contains('hidden') : true,
+        expHidden: viewExp ? viewExp.classList.contains('hidden') : true
+      };
+
+      const activeTab =
+        !prevStates.lancHidden ? 'Lançar & Histórico' :
+        !prevStates.concHidden ? 'Conciliação & Taxas' :
+        !prevStates.expHidden ? 'Despesas' :
+        'Dashboard';
+
+      if (titleEl) {
+        titleEl.textContent = isConsolidated
+          ? 'VendasPro Analytics — Relatório Consolidado Multi-Abas (Paisagem)'
+          : `VendasPro Analytics — ${activeTab} (Paisagem)`;
+      }
+      if (metaEl) {
+        metaEl.textContent = isConsolidated
+          ? `Abas: Dashboard + Conciliação & Taxas + Despesas • Período base: ${win ? `${win.label} (${formatDateBR(win.startISO)} a ${formatDateBR(win.endISO)})` : 'Geral'}`
+          : (win
+            ? `Aba: ${activeTab} • Período: ${win.label} (${formatDateBR(win.startISO)} a ${formatDateBR(win.endISO)})`
+            : `Aba: ${activeTab}`);
+      }
+      if (genEl) {
+        genEl.textContent = `Gerado em ${new Date().toLocaleString('pt-BR')} • A4 Paisagem`;
+      }
+
+      if (typeof html2canvas === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
+        if (headerEl) headerEl.classList.remove('hidden');
+        window.print();
+        if (headerEl) headerEl.classList.add('hidden');
+        return;
+      }
+
+      showToast(isConsolidated ? 'Gerando PDF consolidado (todas as abas) em paisagem...' : 'Gerando PDF em formato paisagem...', 'info');
+      document.body.classList.add('pdf-export-mode');
+      if (headerEl) headerEl.classList.remove('hidden');
+
+      if (isConsolidated) {
+        if (typeof initConciliacaoTab === 'function') initConciliacaoTab();
+        if (typeof initExpensesTab === 'function') initExpensesTab();
+        updateConsolidatedSummaryStrip(win);
+        if (viewDash) viewDash.classList.remove('hidden');
+        if (viewConc) viewConc.classList.remove('hidden');
+        if (viewExp) viewExp.classList.remove('hidden');
+        if (viewLanc) viewLanc.classList.add('hidden');
+      } else if (stripEl) {
+        stripEl.classList.add('hidden');
+        stripEl.classList.remove('grid');
+      }
+
+      const prevWidth = rootEl.style.width;
+      const prevMaxWidth = rootEl.style.maxWidth;
+      rootEl.style.width = '1360px';
+      rootEl.style.maxWidth = '1360px';
+
+      try {
+        await new Promise(r => setTimeout(r, 180));
+        const canvas = await html2canvas(rootEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#f1f5f9',
+          logging: false,
+          windowWidth: 1380
+        });
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4',
+          compress: true
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const printableWidth = pageWidth - margin * 2;
+        const printableHeight = pageHeight - margin * 2;
+
+        const imgWidth = printableWidth;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+        let heightLeft = imgHeight;
+        let positionY = margin;
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.94);
+        pdf.addImage(imgData, 'JPEG', margin, positionY, imgWidth, imgHeight, undefined, 'FAST');
+        heightLeft -= printableHeight;
+
+        while (heightLeft > 1) {
+          positionY = margin - (imgHeight - heightLeft);
+          pdf.addPage('a4', 'landscape');
+          pdf.addImage(imgData, 'JPEG', margin, positionY, imgWidth, imgHeight, undefined, 'FAST');
+          heightLeft -= printableHeight;
+        }
+
+        const slug = isConsolidated ? 'consolidado_geral' : activeTab.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        pdf.save(`relatorio_${slug}_paisagem_${formatDateISO(new Date())}.pdf`);
+        showToast(isConsolidated ? 'PDF consolidado em paisagem baixado!' : 'PDF paisagem baixado com sucesso!', 'success');
+      } catch (err) {
+        showToast('Abrindo visualização de impressão em paisagem...', 'info');
+        window.print();
+      } finally {
+        rootEl.style.width = prevWidth;
+        rootEl.style.maxWidth = prevMaxWidth;
+        if (viewDash) viewDash.classList.toggle('hidden', prevStates.dashHidden);
+        if (viewLanc) viewLanc.classList.toggle('hidden', prevStates.lancHidden);
+        if (viewConc) viewConc.classList.toggle('hidden', prevStates.concHidden);
+        if (viewExp) viewExp.classList.toggle('hidden', prevStates.expHidden);
+        if (stripEl) {
+          stripEl.classList.add('hidden');
+          stripEl.classList.remove('grid');
+        }
+        if (headerEl) headerEl.classList.add('hidden');
+        document.body.classList.remove('pdf-export-mode');
+      }
+    }
 
     function refreshIcons() {
       try {
@@ -1079,11 +1465,23 @@
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
             salesData = parsed.sort((a, b) => b.date.localeCompare(a.date));
-            return;
           }
         }
-      } catch (e) {}
-      salesData = [];
+      } catch (e) {
+        salesData = [];
+      }
+
+      try {
+        const expRaw = localStorage.getItem(EXPENSES_STORAGE_KEY);
+        if (expRaw) {
+          const expParsed = JSON.parse(expRaw);
+          if (Array.isArray(expParsed)) {
+            expensesData = expParsed.sort((a, b) => b.date.localeCompare(a.date));
+          }
+        }
+      } catch (e) {
+        expensesData = [];
+      }
     }
 
     function saveData() {
@@ -1103,6 +1501,21 @@
       updateStatusBadge();
     }
 
+    function saveExpensesData() {
+      try {
+        localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(expensesData));
+      } catch (e) {}
+      if (cloudExpensesRef) {
+        const objMap = {};
+        expensesData.forEach(item => {
+          if (item && item.id) objMap[item.id] = item;
+        });
+        cloudExpensesRef.set(objMap).catch(() => {
+          showToast('Despesa salva no aparelho.', 'info');
+        });
+      }
+    }
+
     function initFirebaseIfConfigured() {
       if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL || typeof firebase === 'undefined') {
         cloudConnected = false;
@@ -1114,6 +1527,8 @@
           firebase.initializeApp(FIREBASE_CONFIG);
         }
         cloudDbRef = firebase.database().ref(FIREBASE_PATH);
+        cloudExpensesRef = firebase.database().ref(FIREBASE_EXPENSES_PATH);
+
         cloudDbRef.on('value', (snapshot) => {
           cloudConnected = true;
           const val = snapshot.val();
@@ -1130,6 +1545,18 @@
           cloudConnected = false;
           updateStatusBadge();
         });
+
+        cloudExpensesRef.on('value', (snapshot) => {
+          const val = snapshot.val();
+          if (val && typeof val === 'object') {
+            const list = Object.values(val).filter(item => item && item.date && item.id);
+            expensesData = list.sort((a, b) => b.date.localeCompare(a.date));
+            try {
+              localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(expensesData));
+            } catch (e) {}
+            renderExpensesTable();
+          }
+        }, () => {});
       } catch (err) {
         cloudConnected = false;
         updateStatusBadge();
@@ -1140,10 +1567,12 @@
       const isDash = tabName === 'dashboard';
       const isLanc = tabName === 'lancamentos';
       const isConc = tabName === 'conciliacao';
+      const isExp = tabName === 'despesas';
 
       document.getElementById('view-dashboard').classList.toggle('hidden', !isDash);
       document.getElementById('view-lancamentos').classList.toggle('hidden', !isLanc);
       document.getElementById('view-conciliacao').classList.toggle('hidden', !isConc);
+      document.getElementById('view-despesas').classList.toggle('hidden', !isExp);
 
       const activeCls = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer';
       const idleCls = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer';
@@ -1151,6 +1580,7 @@
       document.getElementById('tab-dashboard').className = isDash ? activeCls : idleCls;
       document.getElementById('tab-lancamentos').className = isLanc ? activeCls : idleCls;
       document.getElementById('tab-conciliacao').className = isConc ? activeCls : idleCls;
+      document.getElementById('tab-despesas').className = isExp ? activeCls : idleCls;
 
       if (isDash) renderAll();
       else if (isLanc) {
@@ -1158,10 +1588,153 @@
         renderLedgerTable();
       } else if (isConc) {
         initConciliacaoTab();
+      } else if (isExp) {
+        initExpensesTab();
       }
       refreshIcons();
     }
 
+    // DESPESAS DIÁRIAS (EMPRESA E PESSOAIS)
+    function initExpensesTab() {
+      if (!document.getElementById('expDate').value) {
+        document.getElementById('expDate').value = formatDateISO(new Date());
+      }
+      updateExpenseCategoryOptions();
+      renderExpensesTable();
+    }
+
+    function updateExpenseCategoryOptions() {
+      const scope = document.getElementById('expScope')?.value || 'empresa';
+      const sel = document.getElementById('expCategory');
+      if (!sel) return;
+      const cats = EXPENSE_CATEGORIES[scope] || EXPENSE_CATEGORIES.empresa;
+      sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function handleExpenseSubmit(event) {
+      event.preventDefault();
+      const dateVal = document.getElementById('expDate').value;
+      const scope = document.getElementById('expScope').value;
+      const category = document.getElementById('expCategory').value;
+      const method = document.getElementById('expMethod').value;
+      const amount = parseFlexibleNumber(document.getElementById('expAmount').value);
+      const description = (document.getElementById('expDescription').value || '').trim();
+
+      if (!dateVal || amount <= 0 || !description) {
+        showToast('Preencha data, valor maior que zero e descrição da despesa.', 'info');
+        return;
+      }
+
+      expensesData.unshift({
+        id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date: dateVal,
+        scope,
+        category,
+        method,
+        amount,
+        description
+      });
+
+      expensesData.sort((a, b) => b.date.localeCompare(a.date));
+      saveExpensesData();
+
+      document.getElementById('expAmount').value = '0.00';
+      document.getElementById('expDescription').value = '';
+      renderExpensesTable();
+      showToast(`Despesa (${scope === 'empresa' ? 'Empresa' : 'Pessoal'}) salva: ${formatCurrency(amount)}`, 'success');
+    }
+
+    function deleteExpenseRecord(id) {
+      expensesData = expensesData.filter(e => e.id !== id);
+      saveExpensesData();
+      renderExpensesTable();
+      showToast('Despesa removida.', 'info');
+    }
+
+    function getFilteredExpenses() {
+      const scopeFilter = document.getElementById('expScopeFilter')?.value || 'all';
+      const monthFilter = document.getElementById('expMonthFilter')?.value || '';
+      const search = (document.getElementById('expSearchInput')?.value || '').trim().toLowerCase();
+
+      return expensesData.filter(e => {
+        if (scopeFilter !== 'all' && e.scope !== scopeFilter) return false;
+        if (monthFilter && !e.date.startsWith(monthFilter)) return false;
+        if (search) {
+          const hay = `${e.category || ''} ${e.description || ''} ${e.method || ''} ${formatDateBR(e.date)}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderExpensesTable() {
+      const tbody = document.getElementById('expensesTableBody');
+      if (!tbody) return;
+      const filtered = getFilteredExpenses();
+
+      const totalFiltered = filtered.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const totalCompany = filtered.filter(e => e.scope === 'empresa').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const totalPersonal = filtered.filter(e => e.scope === 'pessoal').reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+
+      document.getElementById('expTotalFiltered').textContent = formatCurrency(totalFiltered);
+      document.getElementById('expCountSub').textContent = `${filtered.length} ${filtered.length === 1 ? 'lançamento' : 'lançamentos'} no filtro atual`;
+      document.getElementById('expCompanyTotal').textContent = formatCurrency(totalCompany);
+      document.getElementById('expPersonalTotal').textContent = formatCurrency(totalPersonal);
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Nenhuma despesa registrada para os filtros atuais.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(e => {
+        const isCompany = e.scope === 'empresa';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-800">${formatDateBR(e.date)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${isCompany ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">
+                ${isCompany ? 'Empresa' : 'Pessoal'}
+              </span>
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="font-semibold text-slate-800">${e.category || 'Geral'}</div>
+              <div class="text-xs text-slate-500">${e.description || ''}</div>
+            </td>
+            <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${e.method || '—'}</td>
+            <td class="px-3 py-2.5 text-right font-bold text-rose-600 whitespace-nowrap">-${formatCurrency(e.amount)}</td>
+            <td class="px-3 py-2.5 text-center no-print">
+              <button type="button" onclick="deleteExpenseRecord('${e.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function exportExpensesCSV() {
+      const rows = getFilteredExpenses();
+      if (!rows.length) {
+        showToast('Nenhuma despesa para exportar.', 'info');
+        return;
+      }
+      const header = 'Data;Tipo;Categoria;Descricao;Pagamento;Valor';
+      const lines = rows.map(e => [
+        formatDateBR(e.date),
+        e.scope === 'empresa' ? 'Empresa' : 'Pessoal',
+        '"' + String(e.category || '').replace(/"/g, '""') + '"',
+        '"' + String(e.description || '').replace(/"/g, '""') + '"',
+        '"' + String(e.method || '').replace(/"/g, '""') + '"',
+        Number(e.amount || 0).toFixed(2).replace('.', ',')
+      ].join(';'));
+      const bom = String.fromCharCode(0xFEFF);
+      const blob = new Blob([bom + header + String.fromCharCode(10) + lines.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'despesas_diarias_' + formatDateISO(new Date()) + '.csv';
+      a.click();
+    }
+
+    // FILTROS E DASHBOARD
     function initFilterDefaults() {
       const now = new Date();
       const todayISO = formatDateISO(now);
@@ -1796,7 +2369,7 @@
           <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.parcelado)}</td>
           <td class="px-3 py-2.5 text-right text-slate-600">${formatCurrency(r.pix)}</td>
           <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">${formatCurrency(getRecordTotal(r))}</td>
-          <td class="px-3 py-2.5 text-center whitespace-nowrap">
+          <td class="px-3 py-2.5 text-center whitespace-nowrap no-print">
             <button type="button" onclick="startInlineEdit('${r.id}')" class="p-1.5 text-slate-500 hover:text-indigo-600 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             <button type="button" onclick="deleteSaleRecord('${r.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </td>
@@ -1845,7 +2418,8 @@
     }
 
     function exportBackupJSON() {
-      const blob = new Blob([JSON.stringify(salesData, null, 2)], { type: 'application/json' });
+      const payload = { vendas: salesData, despesas: expensesData };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `backup_vendas_${formatDateISO(new Date())}.json`;
@@ -1865,6 +2439,18 @@
             saveData();
             renderAll();
             showToast(`${salesData.length} registros restaurados com sucesso!`, 'success');
+          } else if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.vendas)) {
+              salesData = parsed.vendas.sort((a, b) => b.date.localeCompare(a.date));
+              saveData();
+            }
+            if (Array.isArray(parsed.despesas)) {
+              expensesData = parsed.despesas.sort((a, b) => b.date.localeCompare(a.date));
+              saveExpensesData();
+              renderExpensesTable();
+            }
+            renderAll();
+            showToast('Backup restaurado com sucesso!', 'success');
           }
         } catch (err) {
           alert('Arquivo inválido.');
@@ -2644,7 +3230,7 @@
           <td class="px-1.5 py-2 text-right"><input type="number" step="0.01" min="0" value="${Number(p.parcelado_4x ?? p.parcelado ?? 0).toFixed(2)}" onchange="updateProviderRate('${p.id}', 'parcelado_4x', this.value)" class="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-xs text-right tabular-nums" /></td>
           <td class="px-1.5 py-2 text-right"><input type="number" step="0.01" min="0" value="${Number(p.pix || 0).toFixed(2)}" onchange="updateProviderRate('${p.id}', 'pix', this.value)" class="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-xs text-right tabular-nums" /></td>
           <td class="px-1.5 py-2 text-right"><input type="number" step="0.01" min="0" value="${Number(p.dinheiro || 0).toFixed(2)}" onchange="updateProviderRate('${p.id}', 'dinheiro', this.value)" class="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-xs text-right tabular-nums" /></td>
-          <td class="px-2 py-2 text-center"><button type="button" onclick="removeProviderRule('${p.id}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+          <td class="px-2 py-2 text-center no-print"><button type="button" onclick="removeProviderRule('${p.id}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
         </tr>
       `).join('');
       refreshIcons();
@@ -2771,7 +3357,7 @@
                 ${isConc ? 'Conciliado' : 'Pendente'}
               </button>
             </td>
-            <td class="px-3 py-2.5 text-center">
+            <td class="px-3 py-2.5 text-center no-print">
               <button type="button" onclick="deleteReconciliationEntry('${r.id}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </td>
           </tr>
@@ -2814,6 +3400,7 @@
       renderAll();
       initFirebaseIfConfigured();
       loadConciliacaoData();
+      initExpensesTab();
       initSecurityGuard();
       renderStagingTable();
       refreshIcons();
